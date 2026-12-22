@@ -94,7 +94,43 @@ ratio before choosing short sequences.**
   the full model on every rank and OOM'd in backward.  That is why this project
   uses an explicit layer pipeline rather than FSDP.
 
-## 5. What we would try next
+## 5. LoRA effective strength, gradient accumulation, and blind review
+
+Aggregate style metrics can look excellent while free-running output is broken.
+Our first `short512` adapter moved sentence/paragraph metrics toward human
+references (table above), yet a blind review of stock vs short512 by Gemini
+ranked stock first in all three prompts and found severe degeneration in the
+LoRA outputs: Unicode garbage (`¼¾¼¾≡`), leaked code tokens (`pthread`), broken
+grammar, and placeholder names ("主角") instead of character names.
+
+The adapter weights explained the failure: comparing `lora_b` Frobenius norms
+against the TinyERC2 adapter, short512's B norms were **~7–10x larger**
+(e.g. `wq_b` 1.13 vs 0.11, `wo_b` 0.48 vs 0.08), so its effective update
+(`B_norm * alpha / rank`) was far stronger than the reference adapter.
+
+Two fixes were applied:
+
+1. **Use a smaller LoRA scale at export for this run.** Re-exporting the same
+   short512 weights with `lora_alpha = 8` (`lora_scale = 0.25` instead of 2.0)
+   restored coherent prose on a 4-prompt test (`cont_00`, `cont_04`,
+   `next_01`, `custom_01`); `custom_01`, which previously emitted 11 characters
+   and stopped, produced 827 characters of coherent opening prose. `--alpha`
+   is now an `export_adapter.py` flag.  A corrected training run should aim for
+   the reference B-norm range and keep alpha=64.
+2. **Correct gradient accumulation.** `pipeline.py` summed microbatch gradients
+   over `accum` without dividing the loss; the backward loss is now
+   `loss / accum` (the logged loss stays unscaled).  This matters for gradient
+   clipping and keeps the effective LR equal to the configured LR.  The
+   short512/short1500 adapters in this experiment were trained before the fix
+   (or with the old accumulation during the resumed steps), which is why they
+   are exported with alpha=8; the code in this repo is fixed for future runs.
+
+Lesson: always run free-generation checks (and a blind LLM/human review) and
+compare adapter weight norms against a known-good reference; do not trust
+aggregate style metrics alone.  A failure can be a scale bug, not a data
+problem.
+
+## 6. What we would try next
 
 1. Finish the balanced 1500-batch run and compare blind evaluations
    (stock vs short512 vs short1500) + human calibration.

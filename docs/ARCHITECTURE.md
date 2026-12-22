@@ -82,7 +82,9 @@ current `next_batch`, so all four ranks can be checked for step consistency.
 - `suffix` mode: `train_fwd` goes down the chain; rank 3 computes the loss and
   calls backward; gradients (`d_hidden`, `d_pre`) travel back up the chain; each
   rank runs its stage backward and accumulates LoRA gradients; optimizer steps
-  happen after `accum` micro-batches.  Rank 0 and workers synchronize optimizer
+  happen after `accum` micro-batches.  The backward loss is divided by `accum`
+  so the accumulated gradient is the mean microbatch gradient and the effective
+  LR equals the configured LR; the logged loss is unscaled.  Rank 0 and workers synchronize optimizer
   steps implicitly by message order.  `save` uses an ack chain: rank 0 waits
   until every worker has written its local `latest.pt` before finishing.
 - Resuming: prefix skips batches whose cache/temporary state already exists;

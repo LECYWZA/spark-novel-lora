@@ -6,7 +6,10 @@ no PEFT-specific wrapper; the loader expects 80 tensors:
 
 - 8 layers (30..37) x 5 target modules x 2 tensors (`lora_A`, `lora_B`) = 80.
 - Module targets: `wq_a`, `wkv`, `wq_b`, `wo_b`, `shexp_w2`.
-- Rank 32, alpha 64 (scale = alpha / rank = 2.0), BF16 tensors.
+- Rank 32, alpha 64 (scale = alpha / rank = 2.0), BF16 tensors.  `--alpha`
+  overrides the exported alpha/scale; our first experiment adapters were
+  exported with alpha=8 (scale 0.25) because their `lora_b` norms were ~8x the
+  TinyERC2 reference; see `LESSONS_LEARNED.md`.
 - Key pattern: see `TARGET_KEYS` in `trainer/export_adapter.py`; each key looks
   like `<layer>.<module>.lora_A.weight` / `.lora_B.weight` in the native
   checkpoint layout.  The exporter maps the internal module path names

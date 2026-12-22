@@ -58,6 +58,9 @@ def main():
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--step", type=int, default=None)
     ap.add_argument("--source", default="novel-style-sft")
+    ap.add_argument("--alpha", type=float, default=64.0,
+                    help="LoRA alpha written to adapter_config.json (scale = alpha/32); "
+                         "use 8 for adapters trained with the original sum-scaled accumulation")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     tensors = {}
@@ -122,8 +125,8 @@ def main():
     cfg = {
         "r": 32,
         "rank": 32,
-        "lora_alpha": 64.0,
-        "lora_scale": 2.0,
+        "lora_alpha": float(args.alpha),
+        "lora_scale": float(args.alpha) / 32.0,
         "fan_in_fan_out": False,
         "hidden_size": 5120,
         "adapter_layers": sorted(layers),

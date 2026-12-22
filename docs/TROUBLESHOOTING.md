@@ -13,6 +13,7 @@
 | Cache from an old layout is reused and outputs are wrong | cache/tmp/Engram directories have no config fingerprint | remove cache/tmp/Engram (and ckpt if data changed) before starting |
 | Export fails: missing rank3 / next_batch mismatch | worker checkpoint not collected, or one rank died early | run `collect_ckpts.sh`; inspect per-rank logs; export now requires all four ranks |
 | Loss looks fine but opening/next-chapter prompts collapse | training subset dominated by `continue`/LM and had almost no `write_next` | keep the SFT subtype ratio; include `write_next` samples |
+| Free generation has garbled Unicode/code tokens, generic "主角", or broken grammar while loss/metrics look fine | LoRA effective scale too strong (B norms much larger than the reference adapter); or gradient accumulation not normalized | compare `lora_b` norms with a known-good adapter; lower `--alpha` at export (e.g. 8) or lower LR; divide microbatch loss by `accum`; run blind free-generation review |
 | GPU utilization is low / only one GPU works | serial pipeline; one row in flight | enable `prefix_inflight`; check `nvidia-smi` on all nodes; group 1 has an empty rank 3 stage by design |
 | `ValueError` about served model name | deploying the adapter into a vLLM stack with profile validation | append the adapter name after stock names; mount adapter dir at `/lora`; `VLLM_DS41_LORA_DIR=/lora`; keep the checkout clean (these are deployment-specific rules; see your serving stack docs) |
 

@@ -253,7 +253,11 @@ def worker(cfg, rank):
             else:
                 loss_mask = batch["loss_mask"].to(dev)
                 loss, n, _ = stage.loss_from_state(out_state, input_ids, loss_mask, grad=True)
-                loss.backward()
+                # Gradient accumulation: backward() accumulates microbatch gradients.
+                # Without dividing by accum, the effective LR would be accum times
+                # larger than requested (we hit this: LoRA B norms ~8x the reference
+                # adapter and generations degenerated).  Loss is still logged unscaled.
+                (loss / max(1, accum)).backward()
                 d_hidden = info["in_hidden"].grad
                 d_pre = info["in_pre"].grad
                 send_obj(conn_in, {"op": "grad", "d_hidden": d_hidden.detach().cpu(),
