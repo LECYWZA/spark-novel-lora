@@ -92,3 +92,34 @@ So: **corpus-highlight + rewrite data decisively improved payoff/emotion
 positives**, and 58 samples/21 steps still leave occasional base-model
 templates ("指节泛白").  Next: expand sweet nodes/rewrites, balance styles,
 then SFT + DPO preference pairs.
+
+
+## OpenCode CLI writer: with-skill vs without-skill (2026-12-22 late)
+
+Generation was moved out of DSH entirely: `opencode run --agent writer-*`
+calls the Spark API directly.  Two configs:
+- **bare**: `instructions: []`, no tools, minimal writer prompt;
+- **skill**: loads `novel-gemini-style` and `novel-web-fiction-craft`
+  (17-book corpus + Tomato author-course notes); `writer-read` may read the corpus.
+
+Models: stock (`deepseek-v4.1-flash`) vs v2c LoRA (alpha=12).
+Blind 4-way on 3 prompts (sweet umbrella, payoff arena, sweet bakery):
+
+| prompt | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| sweet umbrella | **LoRA+skill** | stock+skill | stock-bare | LoRA-bare |
+| payoff arena | **LoRA+skill** | stock-bare | stock+skill | LoRA-bare |
+| sweet bakery | **stock+skill** | stock-bare | LoRA-bare | LoRA+skill |
+
+**Skill conditions took 1st in 3/3; bare conditions 0/3; LoRA-bare was last
+twice.**  Gemini independently tagged the skill outputs as "rule/skill-corrected"
+and the bare outputs as "free model improvisation", citing stock AI tells in
+LoRA-bare (empty-scene openings, "heart skipped a beat", "corner of the mouth
+curled", "like boiling water").  Skill cut `nohand` and simile rates sharply
+(e.g. payoff arena LoRA: nohand 17.6→0, simile 70.4→17.4/10k, micro 8.8→0) and
+raised dialogue (sweet umbrella 14.7%→63.0%), though dialogue can become too
+dense and LoRA+skill once reversed the two roles in the bakery prompt.
+
+Takeaway: at this data scale, **prompt-side skills are a larger lever than the
+LoRA**; LoRA+skill wins 2/3, but sweetness is still unstable.  Generation path is
+now OpenCode CLI + skill; bare outputs are useful only as DPO negatives.
