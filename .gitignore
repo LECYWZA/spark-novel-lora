@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+# training artifacts and private data (never commit)
+ckpt/
+adapter-*/
+data/
+logs/
+token_map.pt
+*.safetensors
+*.pt
+.env

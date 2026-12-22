@@ -1,0 +1,108 @@
+# Lessons learned (and external evidence)
+
+This project was built empirically on four DGX Sparks.  These notes are meant
+to save the next person time; they are not a substitute for reading the code.
+
+## 1. Pipeline design
+
+- **Layer-split + plain TCP works.**  A four-stage ring over TCP moved hidden
+  states and gradients fast enough; no NCCL, no FSDP, no tensor parallelism.
+  Related public work: the NVIDIA forum thread "Twelve DGX Sparks as one
+  training fleet" (120B LoRA across two Sparks, 550B LoRA training across
+  eight Sparks, layer split, plain TCP/gloo, explicit per-Spark memory cap).
+- **One row in flight leaves most GPUs idle.**  Serial `rank0 -> rank1 ->
+  rank2 -> rank3` meant only one stage computed at a time (~25% per-GPU
+  average; `nvidia-smi` showed a traveling wave of 1-3 busy GPUs).  Sending
+  several rows before waiting (`prefix_inflight=4`, receiver thread) filled the
+  pipeline: **~0.6 s/batch vs ~2.5-3.1 s/batch**, all four GPUs ~96%.
+- **Empty stages happen.**  Engram layers must stay on rank 0, so prefix group
+  1 has only six layers and rank 3 gets an empty stage.  That is expected, not
+  a hung node.
+- **Backpressure and memory matter more than raw FLOPs.**  `pread` avoided the
+  mmap H2D stall but the page cache still ate into the 128 GB pool; per-layer
+  `posix_fadvise(DONTNEED)` + `drop_caches` between phases + a memguard were
+  what made suffix runs reliable.
+
+## 2. Data distribution is part of the training recipe
+
+Our first adapter ("short512") used the 512 shortest batches:
+
+- distribution: `continue 284 / write_next 1 / lm 227` (44% LM);
+- training: 64 steps, 45 min, loss 2.97 -> 2.81, all finite;
+- evaluation (16 dev + 9 holdout; stock vs LoRA; 30-char overlap 0%):
+
+| metric | human refs | stock | short512 |
+|---|---:|---:|---:|
+| mean sentence length | 29.83 | 13.74 | **22.82** |
+| sentences >40 chars | 27.13% | 1.34% | **17.06%** |
+| sentences <10 chars | 19.76% | 40.76% | **30.35%** |
+| mean paragraph length | 37.46 | 23.32 | **29.41** |
+| short paragraphs | 48.46% | 70.99% | 65.19% |
+| "hai" per 10k | 39.79 | 49.46 | **34.80** |
+| "mei" per 10k | 40.05 | 72.35 | **33.79** |
+| "no+action" per 10k | 6.07 | 20.96 | **1.69** |
+| dialogue ratio | 33.28% | 35.94% | **25.47%** |
+
+The sentence/paragraph metrics moved strongly toward human style, and overlap
+with the training corpus was 0%.  But two of 16 dev prompts failed
+(`custom_01` produced 11 characters then EOS; `next_01` drifted), and the
+dialogue ratio dropped.  Cause: shortest-first selection nearly removed
+`write_next` (1 sample) and doubled the LM share (44% vs 21% in the full
+corpus).  LM text is pure prose, so the dialogue ratio fell.
+
+**Follow-up:** keep the first 512 (and its caches/checkpoint), then add 988
+batches: `continue 500 + write_next 390 + lm 98` -> totals
+`784 / 391 / 325` (~52/26/22%), max length 2201.  This is the balanced
+"short1500" run.  The lesson generalizes: **stratify by SFT subtype and SFT/LM
+ratio before choosing short sequences.**
+
+## 3. Evaluation should be blind and multi-faceted
+
+- Automatic style metrics (sentence/paragraph length, dialogue ratio, banned
+  phrase counts, 30-char overlap) catch direction and regressions but not
+  coherence.  A small manual read found the early-EOS and drift cases.
+- A blind A/B evaluation by a strong external model (stock vs LoRA, labels
+  hidden, same prompt) adds a "human feel" signal; include human references as
+  a calibration where possible.
+- 0% 30-char overlap with the training corpus is a useful anti-memorization
+  check, not a quality metric.
+
+## 4. External references that shaped the work
+
+- **JordiPosthumus/ExamReflex** — TinyERC1/TinyERC2 recipe and 80-tensor adapter
+  layout reference: <https://github.com/JordiPosthumus/ExamReflex> (this repo's
+  trainer is not a fork; see `CITATIONS.md`).
+- **christopherowen/spark-ds41f** — Spark deployment stack whose TinyERC2-style
+  LoRA slot is the export target: <https://github.com/christopherowen/spark-ds41f>.
+- NVIDIA **DGX Spark Playbooks** (UMA note: flush the page cache with
+  `sync; echo 3 > /proc/sys/vm/drop_caches`; multi-node Accelerate/FSDP recipes
+  for <=70B models; 4-bit recommendations for >8B).
+- NVIDIA **NeMo Automodel PR #3766**: integrated-memory checkpoint loading
+  fixes (prefault only for integrated GPUs; stage one DCP mmap slice at a time).
+- **kreuzhofer/dgx-spark-unsloth-qwen3.5-training**: 67 GB model OOM at 66% due
+  to mmap page cache + CUDA tensors in the same UMA pool; fix = eager load +
+  `posix_fadvise(POSIX_FADV_DONTNEED)` per shard.
+- NVIDIA forum: **"Very slow mmap on DGX Spark"** (no-mmap / fastsafetensors /
+  `read_ahead_kb`), **"From_pretrained SUPER slow on DGX Spark"**, and the
+  **"Twelve DGX Sparks as one training fleet"** thread.
+- **natolambert/dgx-spark-setup** (swap off, cgroup, OOM watchdog; protect SSH)
+  and **PromtEngineer/smoldataenvs-grpo-spark** (stop at <5 GB available,
+  `cache_evict.py`).
+- **ArgentAIOS/dgx-spark-cluster**: GB10 has no GDR; default NCCL configs can
+  hang.  Our TCP ring avoids that failure mode.
+- The forum FSDP report on 3x Spark (35B model): `from_pretrained` still loaded
+  the full model on every rank and OOM'd in backward.  That is why this project
+  uses an explicit layer pipeline rather than FSDP.
+
+## 5. What we would try next
+
+1. Finish the balanced 1500-batch run and compare blind evaluations
+   (stock vs short512 vs short1500) + human calibration.
+2. If `write_next` still lags, add longer `write_next` samples in a second
+   stage (max T 2200 was chosen for memory safety; a 3-layer suffix at T≈2900
+   was at the OOM edge).
+3. A second epoch on the balanced set (more optimizer steps) before adding more
+   data.
+4. For much larger datasets, implement multi-row **suffix** pipelining (forward
+   rows in flight + grouped backward) and/or shorter max length; prefix already
+   pipelines well.

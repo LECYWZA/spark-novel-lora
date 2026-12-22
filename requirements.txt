@@ -1,0 +1,14 @@
+# Tested on 4x NVIDIA DGX Spark (GB10, 128 GB unified memory each), aarch64, CUDA 13.x:
+#   Python 3.14.10
+#   torch 2.16.0.dev20261116+cu135
+#   transformers 5.28.0 (must include the DeepseekV41 implementation; PR #50919 lineage)
+#   safetensors 0.8.0
+#   numpy
+#
+# Install torch from the NVIDIA/PyTorch CUDA 13.5 wheel index for your platform first,
+# then the rest. Exact versions are less important than "a transformers build that
+# contains transformers.models.deepseek_v41".
+torch>=2.16.0.dev
+transformers>=5.28.0
+safetensors>=0.8.0
+numpy
