@@ -156,3 +156,18 @@ The v3 prompt targets narration 60–70% / dialogue 30–40%; all four then land
 the regular in the prompt; v2e+skill's rain/bakery/emotion drafts now carry
 concrete objects and body reactions instead of line-by-line banter.  Remaining:
 a human verdict on the new balance, and a 70/30 data mix if we retrain further.
+
+
+## v2e/v3 checks: overlap 0%, same-prompt style probe, style anchors (2026-12-22)
+
+- **Overlap**: 16 v2e OpenCode outputs vs 48.5M chars of 17-book + kbiquge text;
+  30-char windows: 0/16 hit, longest match 0, copied 0%.
+- **Same-prompt style probe** (old taxi/letters scene, v3 balanced prompt):
+  dialogue% 日常 32.0 / 恋爱 25.4 / 悬疑 15.4 / 修仙 29.8.  Mystery, romance and
+  slice-of-life shifted as asked; **修仙 on the bare style label produced no
+  cultivation elements** (a plain taxi story), for LoRA and stock alike.  Adding
+  explicit anchors (灵气/宗门/储物袋/灵邮驿) produced 灵邮驿/储物袋/修剑 elements,
+  at the cost of more prompt engineering.  Style switching therefore needs either
+  an explicit genre anchor or stronger genre data, not just "【风格】修仙".
+- Dialogue balance: v3 target (narration 60–70%, dialogue 30–40%) gave 20–32%
+  dialogue across the four story prompts (stock 26–36%); emotion 58.6→55.4→31.6.

@@ -56,6 +56,9 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   tokens (short1500's max is 2,201).  A 7,500-token run would need chunked suffix
   state passing / a different layer split, not just more cache flushing.
 
+- 🔍 **v2e/v3 checks**: 0% 30-char overlap against the corpus; same-prompt style
+  probe shows 日常/恋爱/悬疑 switch but **修仙 needs explicit genre anchors**
+  (bare "【风格】修仙" stayed a plain taxi story; anchors brought in 灵邮驿/储物袋/修剑).
 - 📝 **Dialogue-heavy failure (v2e/v3)**: a human draft read showed LoRA+skill
   sweet scenes at 63% dialogue (44.5% bakery) — "all talk, dry, stiff".  Root
   cause: our own "go straight into lines / dialogue paragraphs" prompt and
