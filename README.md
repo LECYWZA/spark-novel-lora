@@ -56,6 +56,7 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   tokens (short1500's max is 2,201).  A 7,500-token run would need chunked suffix
   state passing / a different layer split, not just more cache flushing.
 
+- 🎭 **Style anchors**: "【风格】修仙" alone did not produce cultivation prose; adding 2–4 hard anchors (灵气/宗门/储物袋/灵邮驿) did.  See `docs/STYLE_ANCHORS.md` for per-genre anchors and the prompt template.
 - 🔍 **v2e/v3 checks**: 0% 30-char overlap against the corpus; same-prompt style
   probe shows 日常/恋爱/悬疑 switch but **修仙 needs explicit genre anchors**
   (bare "【风格】修仙" stayed a plain taxi story; anchors brought in 灵邮驿/储物袋/修剑).
