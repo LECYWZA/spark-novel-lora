@@ -56,3 +56,39 @@ dialogue tasks, minimal and varied system prompts, explicit style conditions,
 alpha/r = 1 or 0.5, LR 5e-5–1e-4, 1–1.5 epochs, and a 6-dimension blind rubric.
 That is the planned v2.  Raw per-group judgments were captured in the session
 log; the summary above is the result record.
+
+
+## v2b: corpus highlights + Gemini rewrites (2026-12-22 late)
+
+Data v2b = 58 SFT samples: 19 human highlights from the 17-book corpus and
+`kbiquge.cc` (斗破苍穹 ch 319/323 alchemist tournament; 武动乾坤 ch 46; plus
+都重生了谁谈恋爱啊, 被迫进入了恋爱状态, 我的26岁女房客, 妖神记, 逆天邪神,
+牧神记, 全职高手 etc.), 13 Gemini rewrites of those highlights, and 26 Gemini
+originals for genres absent from the corpus (末世/历史/都市高武/西幻/悬疑).
+Trained 3 epochs (174 batches, 21 steps), exported alpha=12.
+
+Blind comparison on 5 sweet / payoff / emotion prompts (`prompts_v2b_eval`):
+
+| prompt | ranking | winner |
+|---|---|---|
+| sweet: rainy umbrella | short1500 > v2b > stock | short1500 |
+| payoff: sect arena one move | **v2b** > short1500 > stock | v2b |
+| emotion: outside the OR | **v2b** > stock > short1500 | v2b |
+| payoff: martial gym dynamometer | **v2b** > stock > short1500 | v2b |
+| sweet: bakery milk exchange | short1500 > stock > v2b | short1500 |
+
+**v2b won 3/5 (both payoff prompts + the emotion prompt); short1500 won 2/5
+(both sweet prompts); stock won 0/5.**  Gemini's comments: v2b's arena entry
+"does the arithmetic of 'one move' vs 'three moves' in the hardest, most
+satisfying way"; its OR scene "presses the siblings' grudge into props — the
+cigarette pack, the lamp tube reflected in black glass, and 'your handwriting
+is still this ugly'"; its gym scene "has barbed lines and a comeback that
+actually relieves the reader."  The sweet bakery v2b version was called
+"Q&A relay written to force banter"; the sweet umbrella version lost to
+short1500's "previous-fever callback".
+
+So: **corpus-highlight + rewrite data decisively improved payoff/emotion
+(3/5 firsts, stock 0/5); sweetness still needs more heart-flutter/romance
+positives**, and 58 samples/21 steps still leave occasional base-model
+templates ("指节泛白").  Next: expand sweet nodes/rewrites, balance styles,
+then SFT + DPO preference pairs.

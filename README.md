@@ -56,6 +56,14 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   tokens (short1500's max is 2,201).  A 7,500-token run would need chunked suffix
   state passing / a different layer split, not just more cache flushing.
 
+- 🧪 **v2b corpus-highlight experiment**: 58 SFT samples built from 17-book + kbiquge
+  high-emotion/payoff nodes (19 human anchors + 13 Gemini rewrites + 26 Gemini
+  originals for missing genres), trained 3 epochs (21 steps, alpha=12).  On 5
+  sweet/payoff/emotion prompts, Gemini ranked **v2b first in 3/5** (both payoff
+  prompts + emotion), short1500 first in 2/5 (both sweet), stock first in 0/5.
+  Sweetness still lags; next step is more sweet nodes/rewrites and optional DPO.
+  Details: `docs/BLIND_EVAL.md`.
+
 See `docs/LESSONS_LEARNED.md`, `docs/BLIND_EVAL.md`, and `docs/GEMINI_TRAINING_ADVICE.md`
 for numbers and caveats.
 
@@ -344,6 +352,7 @@ playbooks and public Spark field reports. Full links: `docs/REFERENCES.md` and
 - 📌 **还缺什么**：纯真人网文 + 单一通用 prompt 学到的是“平均网文腔”，不是可控的 Gemini 风格。Gemini 给的建议（70% Gemini 改写真人片段 + 30% 真人精品、SFT-only、50/30/20 任务配比、极简多样 system、显式风格条件、alpha/r=1 或 0.5、LR 5e-5–1e-4、1–1.5 epoch）记录在 `docs/GEMINI_TRAINING_ADVICE.md`；下一步先做 200–300 条 v2 数据。
 - ❌ 全量 7,527 批在 4 台上要 ~70 小时以上，不推荐；**7,500 token 的 suffix 当前不可行**：T≈2,900 即使刷缓存也会 OOM，实用上限 ≤约 2,200（short1500 的 max=2,201）。要上 7500 需改成分段 suffix 状态传递/不同层切分，不是光刷缓存能解决。
 
+- 🧪 **v2b 语料高光实验**：从 17 本 + kbiquge 的甜/爽点节点做 58 条 SFT（19 真人高光 + 13 Gemini 改写 + 26 缺失类型 Gemini 原创），训 3 epoch（21 步，alpha=12）。在 5 个甜/爽/情感题上，Gemini 盲评 **v2b 3/5 第 1**（2 个爽点 + 情感），short1500 2/5 第 1（2 个甜题），stock 0/5 第 1。**爽点/情感明显起效，甜点仍不够**；下一步扩甜点 + 可选 DPO。详见 `docs/BLIND_EVAL.md`。
 详细数字与复盘见 `docs/LESSONS_LEARNED.md`、`docs/BLIND_EVAL.md`、`docs/GEMINI_TRAINING_ADVICE.md`。
 
 ### 机器环境要求
