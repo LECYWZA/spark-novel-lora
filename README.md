@@ -27,14 +27,37 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
 
 - ✅ Smoke run passed on 4×DGX Spark (prefix cache written; suffix loss finite; 4 rank
   checkpoints; adapter exported).
-- ✅ First adapter (`short512`, 512 batches, 64 steps) trained and evaluated against the
-  stock model (16 dev + 9 holdout prompts; 0% 30-character overlap with training text).
-- 🔄 A balanced 1500-batch follow-up is the recommended next step (see
-  `docs/LESSONS_LEARNED.md`); the current code supports it via `prefix_inflight`.
-- ❌ Full-corpus training is not practical on four Sparks: ~70 h+ for 7,527 batches;
-  the longest sequences (T≈2,900) are at the OOM edge of a 3-layer suffix stage.
+- ✅ First adapter (`short512`, 512 batches, 64 steps) trained and evaluated.  Its
+  aggregate style metrics looked good, but free generation was corrupted by an
+  over-strong adapter (`alpha=64`; `lora_b` norms were ~8–10x the TinyERC2 reference);
+  a blind review by Gemini caught garbage tokens, an 11-character early EOS and
+  "主角" placeholders.  It is kept as a negative baseline only.
+- ✅ **Balanced `short1500`** trained (1,500 batches; suffix next_batch=1500) and exported
+  with **`alpha=8`** (`scale 0.25`): 80 tensors, 17.10M params, 68.4 MB.  After the
+  alpha fix, 16/16 dev + 9/9 holdout + 5/5 original-prompt outputs finished normally
+  with **no garbage tokens, no empty outputs, no placeholder names**; 30-character
+  overlap with the training corpus is **0%** (16/16 and 9/9).
+- 📊 **Blind evaluation** (`docs/BLIND_EVAL.md`): short1500 beats the broken short512
+  everywhere; vs. stock it is 3:4 on 7 dev prompts and 1:2 on 3 fully original prompts
+  (7:7 across all direct comparisons); in 4 holdout groups with human references,
+  **human was ranked #1 in 4/4** and short1500 was above stock in 3/4.  So this is a
+  coherent baseline and a positive signal, but **not yet a clear win over stock and
+  not yet Gemini's restrained style**.
+- 📌 **What is still missing** (and why): pure human webnovel data plus one generic
+  prompt trained an "average webnovel voice", not controllable Gemini-like prose.
+  Gemini's own training advice — 70% Gemini-rewritten human scenes + 30% human
+  originals, SFT-only, 50/30/20 task mix, minimal/varied system prompts, explicit
+  style conditions, alpha/r = 1 or 0.5, LR 5e-5–1e-4, 1–1.5 epochs — is recorded in
+  `docs/GEMINI_TRAINING_ADVICE.md`; a v2 dataset (200–300 samples first) is the next
+  step.
+- ❌ Full-corpus training is not practical on four Sparks: ~70 h+ for 7,527 batches.
+  A **7,500-token suffix is not feasible** with the current 3-layer stage: T≈2,900
+  already OOM-killed workers after cache flushes; the practical limit is ≤~2,200
+  tokens (short1500's max is 2,201).  A 7,500-token run would need chunked suffix
+  state passing / a different layer split, not just more cache flushing.
 
-See `docs/LESSONS_LEARNED.md` for numbers and caveats.
+See `docs/LESSONS_LEARNED.md`, `docs/BLIND_EVAL.md`, and `docs/GEMINI_TRAINING_ADVICE.md`
+for numbers and caveats.
 
 ### Hardware and software requirements
 
@@ -315,11 +338,13 @@ playbooks and public Spark field reports. Full links: `docs/REFERENCES.md` and
 ### 当前状态
 
 - ✅ smoke 已通过：prefix 写出 cache，suffix loss 正常，4 个 rank 都有 ckpt，adapter 可导出。
-- ✅ 第一版 `short512`（512 批、64 步）已训练并和 stock 做了评测（16 条常规 + 9 条留白；30 字窗口查重 0%）。
-- 🔄 下一步是 balanced 1500 批（配比修正）；代码已支持 `prefix_inflight`。
-- ❌ 全量 7,527 批在 4 台上要 ~70 小时以上，不推荐；长序列 T≈2,900 时 3 层 suffix 已接近 OOM 边缘。
+- ✅ 第一版 `short512`（512 批、64 步）已训练并评测。它的自动文风指标看起来变好，但 `alpha=64` 使 LoRA 过强（`lora_b` 范数 ≈ TinyERC2 的 8–10 倍），自由生成出现乱码、11 字提前 EOS、“主角”占位；Gemini 盲评抓到了。现在只作为反例保留。
+- ✅ **balanced `short1500`** 已训练（1,500 批；suffix next_batch=1500）并按 **`alpha=8`**（scale 0.25）导出：80 tensor、17.10M 参数、68.4MB。修 alpha 后，16/16 常规 + 9/9 留白 + 5/5 原创题面全部正常结束，**无乱码、无空输出、无“主角”占位**；与训练语料 30 字窗口查重 **0%**。
+- 📊 **盲评**（`docs/BLIND_EVAL.md`）：short1500 全面优于崩坏的 short512；对 stock 在 7 条 dev 上 3:4、3 条原创题面 1:2（14 组直接对比 7:7）；4 组留白（含真人参考）里 **真人 4/4 第 1**，short1500 有 3/4 高于 stock。**是可读的 baseline、有正向信号，但还没稳定赢过 stock，也还不是 Gemini 那种克制文风。**
+- 📌 **还缺什么**：纯真人网文 + 单一通用 prompt 学到的是“平均网文腔”，不是可控的 Gemini 风格。Gemini 给的建议（70% Gemini 改写真人片段 + 30% 真人精品、SFT-only、50/30/20 任务配比、极简多样 system、显式风格条件、alpha/r=1 或 0.5、LR 5e-5–1e-4、1–1.5 epoch）记录在 `docs/GEMINI_TRAINING_ADVICE.md`；下一步先做 200–300 条 v2 数据。
+- ❌ 全量 7,527 批在 4 台上要 ~70 小时以上，不推荐；**7,500 token 的 suffix 当前不可行**：T≈2,900 即使刷缓存也会 OOM，实用上限 ≤约 2,200（short1500 的 max=2,201）。要上 7500 需改成分段 suffix 状态传递/不同层切分，不是光刷缓存能解决。
 
-详细数字与复盘见 `docs/LESSONS_LEARNED.md`。
+详细数字与复盘见 `docs/LESSONS_LEARNED.md`、`docs/BLIND_EVAL.md`、`docs/GEMINI_TRAINING_ADVICE.md`。
 
 ### 机器环境要求
 

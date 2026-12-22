@@ -142,3 +142,46 @@ problem.
 4. For much larger datasets, implement multi-row **suffix** pipelining (forward
    rows in flight + grouped backward) and/or shorter max length; prefix already
    pipelines well.
+
+## 7. short1500 result: readable, mixed, and still not "Gemini style"
+
+The balanced 1500-batch run (continue 784 / write_next 391 / lm 325) was resumed
+from next_batch=800 and finished at 1500 with the same accumulation semantics;
+the adapter was exported with `alpha=8` to compensate for its ~8–10x larger
+`lora_b` norms.
+
+Results (16 dev + 9 holdout held-out books + 5 fully original prompts; 30-char
+overlap 0% for both dev and holdout):
+
+- **Readable:** 16/16, 9/9 and 5/5 finished normally; zero garbage tokens, zero
+  empty outputs, zero "主角" placeholders.  The short512 corruption is gone.
+- **Metrics:** dialogue ratio rose (dev 35.9% → 40.7%), `hai` fell toward human
+  (dev 49.5 → 41.9; holdout 48.8 → 31.6), but sentence length stayed close to
+  stock (dev 13.7 → 14.1 vs human 29.8), and `没+动作` / `美` were still above
+  the human range.  Style metrics alone would have called short1500 a wash.
+- **Blind review (Gemini, labels hidden, 6-dim rubric):**
+  - vs short512: short1500 won every group; short512 was repeatedly called
+    corrupted.
+  - vs stock on 7 dev prompts: short1500 won 3 (custom_01 末世, custom_02 都市
+    高武, cont_06 全职高手), lost 4 (诡秘/牧神记/女房客/下一章诡秘).
+  - vs stock on 3 fully original prompts: short1500 won 1 (convenience store),
+    lost 2 (repair shop had a context/action gap; old house had a spatial jump).
+  - holdout with human references: human ranked #1 in **4/4**; short1500 was
+    above stock in 3/4.  So there is a real human-proximity signal, but human
+    text is still clearly ahead.
+  - Overall short1500 vs stock: 7:7.  It is a coherent baseline, not yet a
+    reliable win over stock.
+
+Why: the training data was pure human webnovels (and holdout human excerpts are
+actual book text), so the adapter learned an "average webnovel voice" — shorter
+sentences, dense dialogue, still some stock phrases — rather than Gemini's
+restraint.  The prompts carried a generic style instruction, not explicit
+per-scene style conditions.  Gemini's advice (see `GEMINI_TRAINING_ADVICE.md`)
+matches the diagnosis: 70% Gemini-rewritten human scenes + 30% human originals,
+SFT-only, 50/30/20 task mix, minimal/varied system prompts, explicit style
+conditions, alpha/r = 1 or 0.5, LR 5e-5–1e-4, 1–1.5 epochs, a 6-dim blind rubric,
+and a small 200–300-sample trial first.
+
+A 7,500-token suffix is not feasible with the current 3-layer stage (T≈2,900
+already OOMs; practical limit ≤~2,200, and short1500's max is 2,201).  Getting to
+7,500 would require chunked suffix state passing or a different layer split.
