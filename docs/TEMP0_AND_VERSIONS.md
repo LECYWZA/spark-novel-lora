@@ -33,6 +33,7 @@ v2h-a18 the "more inner thought" pick.
   different outputs; stock produced two sets across rounds; LoRA showed
   first-vs-repeat differences and then stabilised.  Likely prefix/KV cache,
   streaming chunks, or 4-node pipeline scheduling; not prompt content.
+- A clean repeat on v2h-a18 (same request sha c8069576) gave 3717e77b64da twice; the matrix-first draft was d1e6d21e97 — same request, different phase.  Stock also showed two repeatable sets (Set A / Set B).
 - Consequence: do not treat a single temp0 draft as proof of training effect;
   use multi-prompt drafts + metrics + human reading.  Fixing this needs server
   side changes (disable prefix cache / single-node non-stream) before strict
