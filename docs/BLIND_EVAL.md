@@ -123,3 +123,36 @@ dense and LoRA+skill once reversed the two roles in the bakery prompt.
 Takeaway: at this data scale, **prompt-side skills are a larger lever than the
 LoRA**; LoRA+skill wins 2/3, but sweetness is still unstable.  Generation path is
 now OpenCode CLI + skill; bare outputs are useful only as DPO negatives.
+
+
+## Dialogue-heavy failure and v2e/v3 (2026-12-22 late)
+
+A human read of the OpenCode drafts caught what Gemini's previous rubric missed:
+the sweet umbrella draft was **63% dialogue**, and the bakery draft **44.5%**
+(LoRA+skill) / **59.5%** (stock+skill) — "all talk, little description, dry,
+stiff".  The cause was our own prompt ("go straight into lines/dialogue
+paragraphs/short sentences") plus user prompts in training; the old rubric never
+penalized dialogue ratio or thin description.
+
+Fix:
+- stopped v2d mid-training; built **v2e** (69 rows: 28 human, 26 Gemini rewrites,
+  15 low-dialogue Gemini originals; romance 38).  Dialogue mean: human 21.4%,
+  rewrites 25.3%; every training `user` prompt now says narration >= 60%,
+  dialogue <= 40%, emotion in body/objects, no info-exchange dialogue.
+- new eval prompts (`prompts_v2`, `prompts_v3`) and a 7-dim rubric adding
+  "description/emotion density" and "dialogue-ratio sanity (>50% penalised)".
+- **v2e** trained 3 epochs (207 batches, 26 steps, alpha=12).
+
+Results (v2e + skill, OpenCode CLI):
+| prompt | v2c dialogue% | v2e dialogue% | v3 prompt dialogue% |
+|---|---|---|---|
+| sweet umbrella | 63.0 | 21.5 | 27.3 |
+| payoff arena | 31.8 | 18.5 | 20.2 |
+| sweet bakery | 44.5 | 13.1 | 29.3 |
+| emotion OR | 58.6 | 55.4 | 31.6 |
+
+The v3 prompt targets narration 60–70% / dialogue 30–40%; all four then land in
+20–32% (stock+skill 26–36%).  The bakery roles were fixed by naming the clerk and
+the regular in the prompt; v2e+skill's rain/bakery/emotion drafts now carry
+concrete objects and body reactions instead of line-by-line banter.  Remaining:
+a human verdict on the new balance, and a 70/30 data mix if we retrain further.
