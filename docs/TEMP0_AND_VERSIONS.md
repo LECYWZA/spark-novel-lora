@@ -46,3 +46,13 @@ moved body 297→255 and sentence length 27.7→30.4, questions 3.2→1.8, but
 **emotion fell 90.7→48.6** and inner thought 119.5→104.3.  Suppressing body
 sensation and inner frequency costs emotion; v4 prompt + v2h-a12/a18 remains
 the recommendation.
+
+
+## v2i (human-heavy 69%) — negative result
+Added 8 short human highlights from 被迫进入了恋爱状态 / 26 / 都重生 and dropped
+originals: 52 rows, 36 human + 16 rewrites.  Outputs were worse: v2i-a12
+thought 58.7 / emotion 51.8 / body 354 / sentence 21.7 / pure-dialogue 6.6;
+v2i-a18 99.5 / 84.2 / 364 / 25.0 / 5.8.  More human text is not automatically
+better: short human nodes + 81% romance overfit toward shorter, dialogue-heavy
+output.  v2h remains the best data mix; v2h-a12 is the balance pick and default
+mount, v2h-a18 the "more inner thought" pick.
