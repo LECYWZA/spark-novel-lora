@@ -38,3 +38,11 @@ v2h-a18 the "more inner thought" pick.
   use multi-prompt drafts + metrics + human reading.  Fixing this needs server
   side changes (disable prefix cache / single-node non-stream) before strict
   paired tests.
+
+
+## v5 prompt trade-off (after the matrix)
+On v2h-a18, a v5 prompt (inner 2–4, body <=1/4, sentences 32–45, questions 1–3)
+moved body 297→255 and sentence length 27.7→30.4, questions 3.2→1.8, but
+**emotion fell 90.7→48.6** and inner thought 119.5→104.3.  Suppressing body
+sensation and inner frequency costs emotion; v4 prompt + v2h-a12/a18 remains
+the recommendation.
