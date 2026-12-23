@@ -24,6 +24,7 @@ both be resumed after an interruption.
 import argparse
 import io
 import json
+import math
 import os
 import socket
 import struct
@@ -161,9 +162,80 @@ def build_stage_for(cfg, rank, layers, has_embed, has_head):
     st = Stage(model_dir=cfg["model_dir"], layers=layers, device=cfg.get("device", "cuda"),
                has_embed=has_embed, has_head=has_head, engram_layers=cfg.get("engram_layers", []),
                tok_map_path=cfg.get("tok_map_path"),
-               engram_precomputed_dir=cfg.get("engram_cache_dir"))
+               engram_precomputed_dir=cfg.get("engram_cache_dir"),
+               attn_impl=cfg.get("train", {}).get("attn_impl", "eager"),
+               grad_ckpt=bool(cfg.get("train", {}).get("grad_checkpoint", False)))
     print(f"[rank{rank}] stage built layers={layers} in {time.time()-t0:.0f}s", flush=True)
     return st
+
+
+
+def _seed_all(seed):
+    try:
+        torch.manual_seed(int(seed))
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(int(seed))
+    except Exception:
+        pass
+
+
+def _batch_manifest(cfg):
+    bd = cfg.get("batch_dir", "")
+    for p in (os.path.join(bd, "manifest.json"), os.path.join(os.path.dirname(bd), "manifest.json")):
+        if p and os.path.exists(p):
+            try:
+                return json.load(open(p))
+            except Exception:
+                pass
+    return None
+
+
+def _auto_token_avg(cfg):
+    """Average target tokens per batch, used for token-normalized loss."""
+    tr = cfg.get("train", {})
+    if tr.get("token_norm") is False:
+        return 0.0
+    ta = float(tr.get("token_avg", 0) or 0)
+    if ta > 0:
+        return ta
+    m = _batch_manifest(cfg)
+    if m:
+        meta = m.get("meta", m)
+        if meta.get("avg_target_tokens"):
+            return float(meta["avg_target_tokens"])
+        if meta.get("target_tokens") and meta.get("n_batches"):
+            return float(meta["target_tokens"]) / max(1, int(meta["n_batches"]))
+    return 0.0
+
+
+def _resolve_total_steps(cfg, n_batches=None):
+    tr = cfg.get("train", {})
+    if n_batches is None:
+        m = _batch_manifest(cfg)
+        if m:
+            n_batches = int(m.get("meta", m).get("n_batches", 0))
+    mb = cfg.get("max_batches") or n_batches
+    if not mb:
+        return 0
+    return int(math.ceil(int(mb) / max(1, int(tr.get("accum", 1)))))
+
+
+def _lr_factor(step_idx, total_steps, warmup_frac=0.08, min_lr_frac=0.1):
+    if total_steps <= 1:
+        return 1.0
+    warmup = max(1, int(round(total_steps * warmup_frac)))
+    if step_idx < warmup:
+        return (step_idx + 1) / warmup
+    prog = min(1.0, (step_idx - warmup) / max(1, total_steps - warmup))
+    return min_lr_frac + (1.0 - min_lr_frac) * 0.5 * (1.0 + math.cos(math.pi * prog))
+
+
+def _apply_lr(opt, base_lr, step_idx, total_steps, warmup_frac, min_lr_frac):
+    f = _lr_factor(step_idx, total_steps, warmup_frac, min_lr_frac)
+    for g in opt.param_groups:
+        g["lr"] = base_lr * f
+    return base_lr * f
+
 
 
 def worker(cfg, rank):
@@ -174,6 +246,14 @@ def worker(cfg, rank):
     cur_layers = None
     pending = 0
     accum = int(cfg.get("train", {}).get("accum", 1))
+    tr = cfg.get("train", {})
+    token_avg = _auto_token_avg(cfg)
+    lr_sched = tr.get("lr_schedule", "constant")
+    base_lr = float(tr.get("lr", 1e-4))
+    warmup_frac = float(tr.get("warmup_frac", 0.08))
+    min_lr_frac = float(tr.get("min_lr_frac", 0.1))
+    total_steps = _resolve_total_steps(cfg)
+    opt_step = 0
     grad_clip = float(cfg.get("train", {}).get("grad_clip", 1.0))
     lc = cfg.get("lora")
     own_ckpt = os.path.join(cfg.get("ckpt_dir", "/tmp"), f"rank{rank}", "latest.pt")
@@ -195,14 +275,16 @@ def worker(cfg, rank):
                 want_head = bool(msg.get("has_head", False)) and rank == 3
                 stage = build_stage_for(cfg, rank, layers, msg.get("has_embed", False), want_head)
                 if msg.get("lora"):
+                    _seed_all(int(cfg.get("train", {}).get("seed", 20261223)) + rank)
                     stage.attach_lora([li for li in lc["layers"] if li in stage.layers], targets=lc.get("targets"), rank=lc["rank"], alpha=lc["alpha"])
                     if stage.lora_params:
                         opt = torch.optim.AdamW([p for _, p in stage.lora_params], lr=cfg["train"]["lr"],
-                                                betas=(0.9, 0.95), weight_decay=0.0)
+                                                betas=(0.9, 0.95), weight_decay=float(cfg.get("train", {}).get("weight_decay", 0.0)))
                     pending = 0
                 cur_layers = layers
                 if msg.get("lora") and os.path.exists(own_ckpt):
                     obj = _load_ckpt(stage, own_ckpt)
+                    opt_step = int(obj.get("next_batch") or 0) // max(1, accum)
                     if obj.get("optimizer") and opt is not None:
                         opt.load_state_dict(obj["optimizer"])
                     print(f"[rank{rank}] resumed LoRA ckpt {own_ckpt} next_batch={obj.get('next_batch')}", flush=True)
@@ -253,11 +335,21 @@ def worker(cfg, rank):
             else:
                 loss_mask = batch["loss_mask"].to(dev)
                 loss, n, _ = stage.loss_from_state(out_state, input_ids, loss_mask, grad=True)
+                lw = batch.get("loss_weight")
+                if lw is not None:
+                    lw = float(lw.flatten()[0].item()) if hasattr(lw, "flatten") else float(lw)
+                    if lw != 1.0:
+                        loss = loss * lw
                 # Gradient accumulation: backward() accumulates microbatch gradients.
                 # Without dividing by accum, the effective LR would be accum times
                 # larger than requested (we hit this: LoRA B norms ~8x the reference
                 # adapter and generations degenerated).  Loss is still logged unscaled.
-                (loss / max(1, accum)).backward()
+                if token_avg > 0:
+                    # token-normalized loss: each target token gets weight 1/(accum*token_avg),
+                    # so short dialogue windows do not get ~4x per-token gradient weight.
+                    (loss * n / (max(1, accum) * token_avg)).backward()
+                else:
+                    (loss / max(1, accum)).backward()
                 d_hidden = info["in_hidden"].grad
                 d_pre = info["in_pre"].grad
                 send_obj(conn_in, {"op": "grad", "d_hidden": d_hidden.detach().cpu(),
@@ -269,7 +361,10 @@ def worker(cfg, rank):
                 if pending >= accum:
                     if grad_clip and grad_clip > 0:
                         torch.nn.utils.clip_grad_norm_([p for _, p in stage.lora_params], grad_clip)
+                    if lr_sched == "cosine" and total_steps > 0:
+                        _apply_lr(opt, base_lr, opt_step, total_steps, warmup_frac, min_lr_frac)
                     opt.step()
+                    opt_step += 1
                     opt.zero_grad(set_to_none=True)
                     pending = 0
             watchdog.touch()
@@ -283,7 +378,10 @@ def worker(cfg, rank):
                 if pending > 0:
                     if grad_clip and grad_clip > 0:
                         torch.nn.utils.clip_grad_norm_([p for _, p in stage.lora_params], grad_clip)
+                    if lr_sched == "cosine" and total_steps > 0:
+                        _apply_lr(opt, base_lr, opt_step, total_steps, warmup_frac, min_lr_frac)
                     opt.step()
+                    opt_step += 1
                     opt.zero_grad(set_to_none=True)
                     print(f"[rank{rank}] flushed {pending} pending batches before save", flush=True)
                     pending = 0
@@ -580,7 +678,10 @@ def run_suffix(cfg, rank):
 
     stage = Stage(model_dir=cfg["model_dir"], layers=layout[0], device=dev, has_embed=False,
                   has_head=False, engram_layers=cfg.get("engram_layers", []),
-                  tok_map_path=cfg.get("tok_map_path"))
+                  tok_map_path=cfg.get("tok_map_path"),
+                  attn_impl=cfg.get("train", {}).get("attn_impl", "eager"),
+                  grad_ckpt=bool(cfg.get("train", {}).get("grad_checkpoint", False)))
+    _seed_all(int(cfg.get("train", {}).get("seed", 20261223)))
     stage.attach_lora([li for li in lc["layers"] if li in stage.layers], targets=lc.get("targets"), rank=lc["rank"], alpha=lc["alpha"])
     saved_opt = None
     if os.path.exists(ckpt_path):
@@ -589,7 +690,7 @@ def run_suffix(cfg, rank):
         print(f"[rank0] resumed ckpt next_batch={obj.get('next_batch')}", flush=True)
 
     opt = torch.optim.AdamW([p for _, p in stage.lora_params], lr=cfg["train"]["lr"],
-                            betas=(0.9, 0.95), weight_decay=0.0)
+                            betas=(0.9, 0.95), weight_decay=float(cfg.get("train", {}).get("weight_decay", 0.0)))
     if saved_opt is not None:
         opt.load_state_dict(saved_opt)
 
@@ -606,6 +707,12 @@ def run_suffix(cfg, rank):
     if cfg.get("max_batches"):
         batches = batches[: int(cfg["max_batches"])]
     accum = int(cfg["train"]["accum"])
+    tr = cfg.get("train", {})
+    lr_sched = tr.get("lr_schedule", "constant")
+    base_lr = float(tr.get("lr", 1e-4))
+    warmup_frac = float(tr.get("warmup_frac", 0.08))
+    min_lr_frac = float(tr.get("min_lr_frac", 0.1))
+    total_steps = _resolve_total_steps(cfg, len(batches))
     save_every = int(cfg["train"]["save_every_steps"])
     max_steps = cfg["train"].get("max_steps")
     grad_clip = float(cfg["train"].get("grad_clip", 1.0))
@@ -650,13 +757,15 @@ def run_suffix(cfg, rank):
         if pending >= accum:
             if grad_clip and grad_clip > 0:
                 torch.nn.utils.clip_grad_norm_([p for _, p in stage.lora_params], grad_clip)
+            if lr_sched == "cosine" and total_steps > 0:
+                _apply_lr(opt, base_lr, step, total_steps, warmup_frac, min_lr_frac)
             opt.step()
             opt.zero_grad(set_to_none=True)
             pending = 0
             step += 1
             el = time.time() - t0
             print(f"[rank0] step {step} batch {idx} loss={loss:.4f} ntok={ntok} elapsed={el:.0f}s "
-                  f"({ntok_total/max(el,1e-6):,.0f} tok/s)", flush=True)
+                  f"({ntok_total/max(el,1e-6):,.0f} tok/s) lr={opt.param_groups[0]['lr']:.3g}", flush=True)
             if save_every and step % save_every == 0:
                 opt_state = opt.state_dict()
                 _save_ckpt(stage, ckpt_path, end_batch, opt_state)
@@ -675,6 +784,8 @@ def run_suffix(cfg, rank):
         # dropped (pilot 1500 % 8 = 4, main 7527 % 8 = 7)
         if grad_clip and grad_clip > 0:
             torch.nn.utils.clip_grad_norm_([p for _, p in stage.lora_params], grad_clip)
+        if lr_sched == "cosine" and total_steps > 0:
+            _apply_lr(opt, base_lr, step, total_steps, warmup_frac, min_lr_frac)
         opt.step()
         opt.zero_grad(set_to_none=True)
         step += 1

@@ -63,3 +63,14 @@ terms before using or redistributing anything derived from them.
 
 If you believe an attribution is missing or inaccurate, please open an issue
 with the relevant URL and line reference.
+
+
+## 5. Issue #1 (community review, 2026-12-23)
+
+- GitHub issue: <https://github.com/LECYWZA/spark-novel-lora/issues/1> by
+  [@JordiPosthumus](https://github.com/JordiPosthumus) — detailed notes from TinyERC /
+  ExamReflex runs on the L30–37 setup: gradient-checkpointing/sdpa for longer contexts,
+  chat/think template alignment, on-policy DPO + KL, per-token loss normalization, and
+  an explanation of temp-0 set A/B divergence. No code, weights or data from the issue
+  are bundled here; the notes were used to verify and prioritize engineering changes
+  (see `docs/AI_STYLE_AUDIT.md` §14).

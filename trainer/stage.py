@@ -93,7 +93,7 @@ class Stage:
     def __init__(self, model_dir, layers, device="cuda", has_embed=False, has_head=False,
                  engram_layers=(), tok_map_path=None, verbose=True,
                  random_init=False, config_override=None, engram_precomputed_dir=None,
-                 prewarm=False):
+                 prewarm=False, attn_impl="eager", grad_ckpt=False):
         self.model_dir = model_dir
         self.layers = list(layers)
         self.device = device
@@ -110,6 +110,8 @@ class Stage:
         self.lora_modules = []
         self._hasher_present = False
         self.prewarm = prewarm and os.environ.get("V41_PREWARM", "0") == "1"
+        self.attn_impl = attn_impl or "eager"
+        self.grad_ckpt = bool(grad_ckpt)
         self.build()
 
     def log(self, *a):
@@ -132,9 +134,9 @@ class Stage:
         else:
             self.cfg = AutoConfig.from_pretrained(self.model_dir)
         self.tcfg = self.cfg.text_config
-        self.tcfg._attn_implementation = "eager"
-        self.cfg._attn_implementation = "eager"
-        self.tcfg._attn_implementation = "eager"
+        self.tcfg._attn_implementation = self.attn_impl
+        self.cfg._attn_implementation = self.attn_impl
+        self.tcfg._attn_implementation = self.attn_impl
         with torch.device("meta"):
             model = AutoModelForCausalLM.from_config(self.cfg)
         lm = model.model.language_model
@@ -365,19 +367,26 @@ class Stage:
                 else:
                     # precomputed engram rows: PLE only forwards hash ids to our module, which ignores them
                     ng = torch.zeros((input_ids.shape[0], input_ids.shape[1], 1), dtype=torch.long, device=input_ids.device)
-            hidden, pre, selected, candidates = layer(
-                hidden,
-                pre,
-                ngram_hash_ids=ng,
-                ngram_mask=None,
-                image_mask=None,
-                position_embeddings=pos_emb,
-                attention_mask=causal,
-                cache=None,
-                shared_kv_states=shared,
-                selected_entries=selected,
-                candidate_entries=candidates,
-            )
+            def _layer_call(_h, _p, _layer=layer, _ng=ng, _pos=pos_emb, _causal=causal, _shared=shared,
+                            _selected=selected, _candidates=candidates):
+                return _layer(
+                    _h,
+                    _p,
+                    ngram_hash_ids=_ng,
+                    ngram_mask=None,
+                    image_mask=None,
+                    position_embeddings=_pos,
+                    attention_mask=_causal,
+                    cache=None,
+                    shared_kv_states=_shared,
+                    selected_entries=_selected,
+                    candidate_entries=_candidates,
+                )
+            if grad and self.grad_ckpt:
+                hidden, pre, selected, candidates = torch.utils.checkpoint.checkpoint(
+                    _layer_call, hidden, pre, use_reentrant=False, preserve_rng_state=False)
+            else:
+                hidden, pre, selected, candidates = _layer_call(hidden, pre)
             watchdog.touch()
         new_state = {"hidden": hidden, "pre": pre, "selected_entries": selected,
                      "candidate_entries": candidates, "shared_kv": shared}

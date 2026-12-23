@@ -52,7 +52,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', required=True)
     ap.add_argument('--tag', required=True)
-    ap.add_argument('--mode', default='think', choices=['think', 'chat'])
+    ap.add_argument('--mode', default='chat', choices=['think', 'chat'])
     ap.add_argument('--prompts', default=os.path.join(ROOT, 'data/eval/prompts.jsonl'))
     ap.add_argument('--max-tokens', type=int, default=0)
     ap.add_argument('--workers', type=int, default=4)

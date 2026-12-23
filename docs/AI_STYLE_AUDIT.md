@@ -427,3 +427,54 @@ missing setup and the invented licences/letter are the model's.  This review mot
 (a) adding 3/4/6-gram catchphrase checks to `long_audit.py`, (b) a v5 distillation run
 (de-prompted style-guided drafts + thinking draft + human long chapters), and
 (c) preparing catchphrase/relationship-meme negatives for a DPO/rejection-sampling pass.
+
+
+## 14. Adapter soup, collapse detection, and long-form direction (2026-12-23)
+
+### Collapse ("崩") detection
+Exporting the same checkpoint at different LoRA alphas can produce stable prose or
+catastrophic repetition. Added to the audit: duplicate paragraphs, longest repeated span
+(16-char windows extended), `repeat_spans_40`, `collapse` flag. Examples from one 10k run
+batch: v6-a24 `0 dup / 20-char max`, v7-a18 `105 dup / 600-char max`, v7-a24 `3 dup /
+87-char`; alpha sweeps are non-monotonic (v7 a12/a16 clean, a18 collapses, a20/a24 mild),
+and simple LoRA-B norm thresholds do not explain it (data x alpha x run interaction).
+
+### Adapter soup (LoRA-only, base untouched)
+Averaging matched LoRA tensors from two human-corpus SFT runs beat every single run on
+the 10k outline-only test:
+- `merge5 = 0.5 v6-a24 + 0.5 v3-a24`: 9,441 Chinese chars; short-Q&A runs 26, adjacent
+  short pairs 7.3/1k, template 1.8/1k, VV 19.1/10k, 一X 1.8/1k, 一X 1.3/1k,
+  5-gram 5, 0–1 duplicate paragraph, 0/8 summary endings. Gemini: 4.5/4.0/4.5/4.0/3.5.
+- `merge9 = 0.7 v6-a24 + 0.3 v3-a24`: **12,261 Chinese chars / 15,925 chars**; short-Q&A
+  runs 26 (longest 6 turns), adjacent short pairs 6.0, mean turn 14.6, ≤8-char 41.8%,
+  template 1.5, 一X 2.9, 一下 1.1, sentence 36.6, 5-gram 6, 0 duplicate paragraphs,
+  longest repeat 31 chars, 0/8 summary endings. Gemini: 4.0/4.2/4.5/3.8/3.5 (still
+  "draft only": contract reversals, timeline slips, tool-like characters).
+- Other blending weights (v6:v3 = 6:4, 4:6, 7:3; v6+v4, v6+v3+v4) were worse; keeping
+  the 0.5–0.7 v6 share is the sweet spot.
+
+### Long-form / volume direction
+Train data so far is single chapters (1.8–2.6k chars) + dialogue windows (0.4–0.8k), so
+one-shot 10k has no explicit cross-chapter supervision. Evidence: merge9 one-shot has
+0 repeats, but chapter-by-chapter generation (previous chapter fed back) produced
+17,774 chars with worse rhythm (49 short-Q&A runs, duplicate 2, longest repeat 125).
+Plan: (a) human-only long-form rows — 30 continuation pairs (previous chapter text →
+next human chapter) and 30 two-chapter arcs from the same five romance books;
+(b) warm-start from merge9 with low LR, gradient checkpointing for ≤7k-token rows;
+(c) a volume pipeline: volume outline → per-chapter brief → previous chapter end +
+rolling summary ledger → generate → automatic duplicate/short-Q&A audit + retry →
+summary appended to ledger. Volume-level target is 40–80 chapters (100k–300k chars),
+with continuity checked separately from prose metrics.
+
+### Issue #1 suggestions (JordiPosthumus) — status
+- Verified: per-sample loss gave short dialogue windows ~4.2x per-token gradient weight
+  vs full chapters (386 vs 1,613 target tokens in v6). Token-normalized loss (v7) improved
+  adj/turn/sentence but was less stable and did not fix short Q&A (a18 collapsed).
+- Cosine + weight_decay 0.02 (v8) did not prevent collapse (a24 36 dup, a20 27 dup).
+- Chat/think mismatch did not affect our 10k eval: it passes `thinking=false` and reports
+  `reasoning_tokens=0`; the old `gen_outputs.py` default was changed to `chat`.
+- Gradient-checkpoint and attention-impl switches were added to `trainer/stage.py`
+  (`train.grad_checkpoint`, `train.attn_impl`); warm-start and negative-weight support
+  were added, and a fixed LoRA-init seed was introduced.
+- On-policy DPO + KL (the main suggestion) is not implemented yet; v9/v10 negative-row
+  experiments (model-generated rejects) failed and are not used for the current adapter.
