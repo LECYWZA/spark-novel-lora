@@ -54,7 +54,8 @@ Key points:
 
 Flag a chapter when any of: `没+action >10/10k`, `V了V >12/10k`,
 `turn mean <10`, `adjacent short turns >6/1k`, `narration mean <30`,
-`body terms >15/10k`.  For a whole book, count over-threshold chapters and
+`body terms >15/10k`; narration mean >55 is an over-long hint (human p90≈52.8,
+a24 53.8, v2j-a18 ch3 68.4).  For a whole book, count over-threshold chapters and
 compare with the human rates above (0.2–12.6%).  If most chapters exceed a
 metric, it is a writing/training problem, not a one-chapter slip.
 
