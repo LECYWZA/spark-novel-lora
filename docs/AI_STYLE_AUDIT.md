@@ -515,3 +515,23 @@ rows (v14) and v6/merge9 surface stability, then evaluate by **blind A/B vs stoc
 user-experience metrics (shortQ->A pairs, `算账/账/协议/抽成`, psych/sensory, dialogue share).
 If this still produces the account-book rhythm, the next step is preference optimisation
 (DPO/SimPO with human business dialogue as chosen and current account-book outputs as rejected).
+
+
+## 16. Blind A/B against stock and against each other; business-domain rows (2026-12-24)
+
+Blind A/B (outline included, identities hidden):
+- **stock vs merge9**: merge9 6.5/6.5/6.0/6.0/6.0; stock 5.5/5.5/6.0/5.0/5.0; reviewer chose merge9
+  ("B has the drive of a web-novel opening; A reads like an outline handed in"). So the LoRA does
+  help human-likeness/dialogue/causality/thought by about one point; the labelled reviews were biased.
+- Common problem: "rebirth/revenge tension flattened into low-dimensional arithmetic plus a
+  repetition machine"; `算账` = public price-haggling / contract edits; "8 chapters feel like the same
+  scene under three lighting changes".
+
+First business-domain run (v16): 26 business chapters + 36 business dialogue windows from
+`都重生了谁谈恋爱啊`, `亏成首富从游戏开始`, `我的26岁女房客`, mixed with the v13 narration/psychology
+rows. It reduced the motif (`账` 29.4 -> 16.1/10k, `协议` 17.1 -> 14.5, `红烧肉` 8.2 -> 0.8),
+raised sensory words (4.4 -> 6.2/1k) and beat merge9 in blind A/B (6.0/6.0/6.0/5.5/5.5 vs
+5.5/5.5/5.0/4.5/4.5), but short Q->A pairs exploded (38.3 -> 71.5/10k) and dialogue share/template
+rose (50.3%, 3.9/1k). Hypothesis: the 36 Q&A-dense business dialogue windows over-taught
+question-answer rhythm. v17 therefore keeps the 26 business chapters + narration/psychology rows,
+drops the business windows, and warm-starts from merge9.
