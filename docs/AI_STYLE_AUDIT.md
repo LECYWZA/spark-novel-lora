@@ -553,3 +553,20 @@ Next: a from-scratch run (v18) on 73 narration chapters + 16 psychology windows 
 + 26 business chapters (no business windows), 2 epochs, lr 1.5e-4; if short Q->A stays high, the
 next step is preference optimisation (SimPO/DPO with human business/narration as chosen and current
 short-Q&A outputs as rejected), since SFT alone trades description/psychology against Q&A rhythm.
+
+
+## 18. Trade-off map and from-scratch runs (2026-12-24)
+
+Short-Q&A pairs per 10k (human 12.8; stock 47.6; merge9 38.3; v14 41.9; v16 71.5; v18 from scratch,
+no business windows, 2 epochs: see below). Blind A/B:
+- merge9 vs stock: 6.5/6.5/6.0/6.0/6.0 vs 5.5/5.5/6.0/5.0/5.0 (merge9).
+- v16 vs merge9: 6.0/6.0/6.0/5.5/5.5 vs 5.5/5.5/5.0/4.5/4.5 (v16; "more like a serial that can be saved").
+- Common critique of all: rebirth/revenge tension reduced to public price-haggling and mechanical
+  triangle jealousy; "10k chars read like one scene restaged eight times".
+Warm-start fragility: v13 (44 dup/600), v17 (28/600), merge17 (40/600) collapsed; v16's balanced
+0.5 v14 + 0.35 v6 + 0.15 v3 blend did not, but inherited Q&A-heavy rhythm. From-scratch v14 was
+mildly stable (3/85); v18 (73 chapters + 16 psychology + 10 dialogue + 26 business chapters, no
+business windows, 2 epochs, lr 1.5e-4, seed 20261224) is the current test of the "no warm-start"
+route; v19 (v16 data incl. business windows, from scratch) and v20 (business chapters as
+continuation prompts instead of event briefs) are queued. If short Q&A remains high, the next lever
+is preference optimisation (SimPO/DPO) rather than more SFT.
