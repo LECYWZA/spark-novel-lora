@@ -285,5 +285,12 @@ human rows, trained with causal + ending + dialogue prompt, 3 epochs).
   are now simultaneously met; the open item is **turn count** (32–45/chapter vs human
   15–18/1k) → dialogue share 45–53%; old-street `V了V` 37 and `没+action` 8.9 remain high.
   1221 currently mounts `adapter-v2m-a18` (health 200).
+- A follow-up v7.7 test put an entire 12-turn human dialogue excerpt into the prompt
+  to anchor turn count.  It did not reduce turns (old street 35.5/chapter, dialogue
+  40.7%; city 54.3/chapter) and worsened several old-street measures; five short
+  standalone scenes averaged 31.4 turns/chapter, mean turn 9.9, `V了V` 32.6.  Prompt
+  rules reliably control causality, endings, plain speech, "一下", dramatic verbs and
+  tactile density, but cannot control turn count; that would need training, decoding
+  or a post-pass.
 - Files: `overnight/V2M_EVAL.md`, `overnight/V76_SAMPLES.md` (in the private training
   workspace; public docs mirror the metrics).
