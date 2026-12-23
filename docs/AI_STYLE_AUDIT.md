@@ -570,3 +570,19 @@ business windows, 2 epochs, lr 1.5e-4, seed 20261224) is the current test of the
 route; v19 (v16 data incl. business windows, from scratch) and v20 (business chapters as
 continuation prompts instead of event briefs) are queued. If short Q&A remains high, the next lever
 is preference optimisation (SimPO/DPO) rather than more SFT.
+
+
+## 19. SFT bottleneck on short Q&A (2026-12-24)
+
+Short Q->A pairs per 10k chars across the same fixed outline: human 12.8, stock 47.6, merge9 38.3,
+v14 41.9; every business-domain variant is much higher: v16 71.5, v17 57.1 (collapsed 28 dup/600),
+v18 90.4 (from scratch, 26 business chapters, no windows; later chapters shrink to 600-1,400 chars),
+merge18 77.9, v16-a20 68.2, v20 82.4 (business chapters as continuation prompts, no event briefs).
+Removing event briefs (v20) or warm-starting (v18) did not lower short Q&A, while business data
+reliably lowers `账`/`协议`/`红烧肉` and raises sensory detail and blind-review scores (v16 beat
+merge9 6.0/6.0/6.0/5.5/5.5 vs 5.5/5.5/5.0/4.5/4.5). Conclusion: SFT on the available human data
+cannot simultaneously achieve low short-Q&A and strong description/psychology; the remaining lever
+is preference optimisation (SimPO/DPO with human business/narration as chosen and current
+short-Q&A outputs as rejected), or accepting the trade-off (merge9 for rhythm, v16 for description/
+psychology) with a volume pipeline that detects and regenerates Q&A-heavy chapters. Extra business
+rows (20 chapters + 24 windows, prepared as v21) remain a fallback.
