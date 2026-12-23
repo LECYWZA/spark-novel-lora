@@ -152,3 +152,53 @@ Findings:
 - Open: dialogue share 34–41% (human 27–29), `V了V` 26.8–36.8 (human 5.3–14.5),
   turn 13.4–17.9 (human 16–18).  Next: merge v6.5's narration-first with v6.6's
   short-turn ratio; add long-turn, zero-`V了V` human rows and more epochs.
+
+
+## 6. Beyond tics: "something feels off" — grime density, openings, causality (2026-12-23 11:45)
+
+User feedback on v2k-a18-v6.4 ch04: an opening paragraph packed 7 water/grime/touch
+words in 82 chars ("rain stopped after midnight, flagstones still pooled water,
+soles sticky, umbrella under the arm, water dripping down the trouser leg,
+wiping with the back of the hand, door ajar, voices inside") and read as
+"very off, and every chapter feels the same."
+
+Three measurements added to the audit:
+- **grime_narr** — tactile/grime words per 1k narration chars (water/mud/oil/
+  ash/rust/damp/sticky/mould/drip/flow/seep/wipe/rub/soak). Humans: 2.1 (book A),
+  1.9 (book B); p90 4.2–4.3. The quoted paragraph: **85.4**. Old-street model
+  drafts: 15–30. City-story + causal prompt: 6.1; old-street + causal prompt: 8.7.
+- **opening type** — first paragraph weather vs person/event vs dialogue.
+  Humans: 18.3% / 12.6% weather. Old-street drafts: 5–6 of 8 chapters open on
+  weather; causal prompt: 2/8; city story: 0/3.
+- **clause rhythm** — mean clause length / sd / share of clauses ≤6 chars.
+  Humans: 10.0–10.4 / 4.6–5.1 / 24–25%. Models: 7.8 / 3.2 / 38% (short uniform
+  clauses).
+
+Root cause: prompts demanded "concrete action, objects, life details" and
+"narration 65–75%" without a "every detail must matter" rule; the old-street
+rain/bookshop setting pushed the model into literary-film mode; the audit did
+not measure detail density, openings or rhythm.
+
+Causal rule added (user: "everything needs cause and effect"):
+- Weather/environment must cause a character reaction/action (snow → cold →
+  stays in bed → mother pulls him up to clean → dumplings → marriage nagging),
+  otherwise delete it; prefer person/event/dialogue openings.
+- Objects/details must be used, change a decision, or pay off later; if
+  deleting a detail changes nothing, delete it.
+- Every paragraph has a "what she wants/fears/waits/calculates" or "what he
+  did and what resulted"; paragraphs connect by cause/time/intent.
+- Metaphors ≤2, only to clarify a character's situation, never decorative.
+
+Results with v2l-a18 + causal prompt (v7.2): old-street grime 23.7 → 8.7,
+sensory 30.4 → 13.0, weather openings 5/8 → 2/8; chapter 1 now runs
+leak → move books → can't carry → considers asking neighbour → Zhou Yang
+knocks → helps → she yields with a hard word. Trade-off: dialogue turns
+16.5 → 11.8, adjacent short turns 3.1 → 5.3, `没+action` 4.4 → 11.6; the
+city story moved to 58.4% dialogue. Causality and long-turn dialogue are not
+yet achieved together; next step is combining v6.7 dialogue rules with the
+causal rules, or a two-pass flow (v6.7 draft → causal edit pass that only
+rewrites narration).
+
+Sample rewrite of the quoted opening (same adapter): grime 85.4 → 0,
+sensory 97.6 → 8.8, person/event opening; a clean version still needs a pass
+to remove `没+action` / `V了V`.

@@ -74,7 +74,11 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   dialogue/description examples and no short reply words did: v2k-a18 + v6.5/6.6
   gives 14–18-char turns, 32–34% questions, 0.9–2.9 adjacent short turns and
   25–38 `V了V`, at the cost of 38–47% dialogue share.  Protocol, thresholds and
-  per-chapter tables in `docs/AI_STYLE_AUDIT.md`.
+  per-chapter tables in `docs/AI_STYLE_AUDIT.md`.  A second reading round found
+  a different tell: tactile/grime-word density (quoted draft 85/1k narration vs
+  human 2), weather openings (5–6/8 vs human ~15%) and non-causal description;
+  a causal-chain prompt cut grime to 8.7 (old street) / 6.1 (city story) but
+  shortened dialogue turns.  Details in `docs/AI_STYLE_AUDIT.md` §6.
 - 🎭 **Style anchors**: "【风格】修仙" alone did not produce cultivation prose; adding 2–4 hard anchors (灵气/宗门/储物袋/灵邮驿) did.  See `docs/STYLE_ANCHORS.md` for per-genre anchors and the prompt template.
 - 🔍 **v2e/v3 checks**: 0% 30-char overlap against the corpus; same-prompt style
   probe shows 日常/恋爱/悬疑 switch but **修仙 needs explicit genre anchors**
