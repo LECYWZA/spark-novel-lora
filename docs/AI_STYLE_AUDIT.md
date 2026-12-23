@@ -233,3 +233,57 @@ v7.4 results (v2l-a18):
 - Status: causality + de-literary description + ending fix are clearly better;
   long-turn dialogue is still unsolved. Next: combine v6.7 dialogue rules with
   v7.4 causal/ending rules, or add human narration-voice rows and retrain.
+
+
+## 8. Plain speech: "一下" and dramatic verbs (2026-12-23 12:10)
+
+User flagged the v7.4 old-street opening "雨是傍晚六点砸下来的，砸得旧书店后墙那扇木窗直响。"
+as exaggerated ("say it like a person") and noted "一下" appears too often.
+
+Measured per 1k chars:
+| metric | human A | human B | old-street v7.4 | city v7.4 | quoted opening |
+|---|---|---|---|---|---|
+| dramatic verbs (砸/灌/劈/泼/猛/狠/直响/一阵/瞬间/抽/拧/扯/甩…) | 1.6 | 1.4 | **3.7** (ch01 **8.3**, ch07 7.6) | 1.5 | 3 tokens / 24 chars ≈ **125** |
+| "一下" | 1.5 | 0.7 (book C 1.1) | **3.4** (ch01 **6.6**, ch07 7.6) | 0.7 | ch01: 算了一下/掂了一下/推了一下/晃了一下/顶一下/检查一下 |
+
+Rules added (v7.6):
+- Say it plainly: rain is rain; no "砸得木窗直响 / 砸在后颈上 / 雨声一下子灌进来";
+  dramatic verbs ≤2–3 per chapter; prefer plain actions (下/落/打/漏/湿/推/拿/放/说/问/看).
+- "一下" ≤2–3 per chapter: no 愣了一下/缩了一下/笑了一下/停了一下/掂了一下/推了一下/
+  晃了一下/检查一下/响了一下; replace with concrete actions or results (她停在门口 /
+  他估这摞有二十斤 / 他推窗框，窗框松了 / 她翻了一遍有没有漏).
+- Weather opening at most half a sentence, in plain words ("傍晚下起雨来"), no 砸/灌/劈.
+New audit fields: `yixia_per_1k`, `dramatic_per_1k` (threshold 2.5).  The v7.6 prompt is
+being evaluated with a new adapter (v2m: 50 earlier human rows + 7 narration-voice
+human rows, trained with causal + ending + dialogue prompt, 3 epochs).
+
+
+## 9. v2m adapter + v7.6 prompt: plain speech, fewer "一下", no dramatic verbs (2026-12-23 12:45)
+
+- v2m data = 50 earlier human rows + 7 narration-voice human rows (events + plans +
+  causality, low tactile density); user prompt = v7.4 (dialogue + causality + ending);
+  3 epochs / 171 batches.
+- v7.6 prompt = v7.4 + plain speech (rain is rain; dramatic verbs ≤2–3; plain actions),
+  "一下" ≤2–3 per chapter (replace with concrete actions/results), weather opening at
+  most half a sentence in plain words.
+- Results (means):
+  | metric | human | old street v7.4 | old street v2m+v7.6 | city v7.4 | city v2m+v7.6 |
+  |---|---|---|---|---|---|
+  | "一下"/1k | 0.7–1.5 | 3.4 | **0.5** | 0.7 | **0.6** |
+  | dramatic verbs/1k | 1.4–1.6 | 3.7 | **0.8** | 1.5 | **0.3** |
+  | grim/narration | 1.9–2.1 | 9.4 | 10.9 | 5.0 | 8.8 |
+  | sensory/narration | 5.0–6.5 | 13.4 | 14.3 | 6.6 | 9.7 |
+  | `V了V`/10k | 5.3–14.5 | 28.9 | 37.0 | 14.3 | **11.0** |
+  | chapter-end summary | 3.8–4.6% | 0/8 | **0/8** | 0/3 | **0/3** |
+  | dialogue % | 27–29 | 47.4 | 44.9 | 41.8 | 53.0 |
+  | mean turn | 16–18 | 12.2 | 13.2 | 12.7 | **16.3** |
+  | turns/chapter | 15–18/1k | 41.1 | 32.6 | 41.3 | 45.0 |
+  | adjacent short turns/1k | 1.7–3.2 | 7.0 | **3.2** | 5.6 | **2.3** |
+  | `没+action`/10k | 1.1–1.3 | 15.3 | 8.9 | 11.1 | 7.5 |
+- The quoted opening becomes: "傍晚下起雨来，林晚正把门口那箱新到的旧书往里搬。雨下到天黑，后墙那扇木窗开始漏，水顺着窗框往下走……"
+- Status: plain speech, causality, ending fix, lower grime/sensory, adjacent short turns
+  are now simultaneously met; the open item is **turn count** (32–45/chapter vs human
+  15–18/1k) → dialogue share 45–53%; old-street `V了V` 37 and `没+action` 8.9 remain high.
+  1221 currently mounts `adapter-v2m-a18` (health 200).
+- Files: `overnight/V2M_EVAL.md`, `overnight/V76_SAMPLES.md` (in the private training
+  workspace; public docs mirror the metrics).

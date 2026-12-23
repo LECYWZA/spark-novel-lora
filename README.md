@@ -83,7 +83,16 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   model drafts in the city story ended 3/3 with a summary/reflection.  A v7.4
   ending rule brought that to 0/3 and 0/8 while keeping grime at 5.0 (city) and
   9.4 (old street), but long-turn dialogue remains open.  Details in
-  `docs/AI_STYLE_AUDIT.md` §§6–7.
+  `docs/AI_STYLE_AUDIT.md` §§6–7.  A further plain-speech audit: a quoted opening
+  packed 3 dramatic verbs in 24 chars (human 1.4–1.6/1k) and the old-street
+  chapter used "一下" at 6.6/1k (human 0.7–1.5); audit fields `yixia_per_1k` and
+  `dramatic_per_1k` were added and the v7.6 prompt asks for plain actions
+  (rain is rain; no 砸得…直响), "一下" ≤2–3 per chapter, and weather openings in
+  plain words; see `docs/AI_STYLE_AUDIT.md` §8.  A new adapter (v2m: 50 human rows
+  + 7 narration-voice rows, trained with causal/ending prompt) plus v7.6 brought
+  "一下" to 0.5–0.6/1k (human 0.7–1.5) and dramatic verbs to 0.3–0.8/1k (human
+  1.4–1.6), with zero summary endings; the remaining gap is dialogue turn count
+  (32–45/chapter vs human 15–18/1k) and 45–53% dialogue share; see §9.
 - 🎭 **Style anchors**: "【风格】修仙" alone did not produce cultivation prose; adding 2–4 hard anchors (灵气/宗门/储物袋/灵邮驿) did.  See `docs/STYLE_ANCHORS.md` for per-genre anchors and the prompt template.
 - 🔍 **v2e/v3 checks**: 0% 30-char overlap against the corpus; same-prompt style
   probe shows 日常/恋爱/悬疑 switch but **修仙 needs explicit genre anchors**
