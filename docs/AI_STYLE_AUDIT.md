@@ -586,3 +586,14 @@ is preference optimisation (SimPO/DPO with human business/narration as chosen an
 short-Q&A outputs as rejected), or accepting the trade-off (merge9 for rhythm, v16 for description/
 psychology) with a volume pipeline that detects and regenerates Q&A-heavy chapters. Extra business
 rows (20 chapters + 24 windows, prepared as v21) remain a fallback.
+
+
+## 20. Negative human short-Q&A rows (v22) and the fallback set
+
+v22 adds 24 human dialogue windows with high short-Q&A density (41-82 pairs/10k) to the 125-row
+positive mix, with loss weight -0.15 (unlikelihood-style negative CE, not model-generated text),
+trained from scratch for 2 epochs (298 batches, lr 1.5e-4). The aim is to push down the
+"account-book" Q&A rhythm without giving up the description/psychology gains of v16. A v21 set of
+20 extra business chapters + 24 business windows is also prepared as the "more business data"
+fallback. If unlikelihood does not move short Q&A, the fallback is preference optimisation
+(SimPO/DPO) or accepting the merge9 (rhythm) vs v16 (description/psychology) trade-off.
