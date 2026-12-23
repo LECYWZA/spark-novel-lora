@@ -609,3 +609,28 @@ prompts, negative human rows) have now been tried. The remaining options are pre
 (SimPO/DPO) or a practical pipeline: merge9 (best blind score, 38.3 short Q&A) or v16 (better
 description/psychology) followed by a one-pass repair that expands short Q&A exchanges and adds
 action/psychology while preserving plot, plus the volume writer's short-Q&A retry.
+
+
+## 22. Per-chapter repair as a practical pipeline (blind wins) and offline DPO attempt
+
+A per-chapter rewrite pass (keep chapter titles/plot/figures/amounts/timeline; expand short Q&A into
+long turns; add action/object/sensory/psychology; rewrite each chapter separately; no whole-text
+pass because that dropped chapter 8 and copied the original) was tested on merge9 and v16:
+- merge9 + repair: 16,166 chars; short Q&A 38.3 -> 26.0/10k; adj 6.0 -> 3.8; dialogue 51.3 -> 37.7%;
+  psych 3.7 -> 4.1; sensory 4.4 -> 7.9; template 1.7; VV 28.5 -> 37.1; 0 duplicates/0 summary.
+  Blind A/B vs merge9: 5.5/5.5/6.0/4.5/5.0 vs 5.0/5.5/4.5/4.5/4.0, chose repaired B.
+- v16 + repair: 18,034 chars; short Q&A 71.5 -> 51.6; dialogue 50.3 -> 35.7%; sensory 6.2 -> 10.1;
+  business motifs lighter (账 14.4/协议 11.6/红烧肉 1.7); blind vs v16: 6.0/5.5/6.0/4.5/5.5 vs
+  5.5/5.5/5.0/4.5/5.0, chose B.
+- repair_v2 (forced rewrite/length cap) was shorter (13,710; VV 29.2) but still copied chapters
+  1/5/7/8 verbatim and lost narrowly to repair_ch (5.0/5.0/4.5/4.0/4.0 vs 5.5/5.0/5.5/4.0/4.5);
+  repair_v3 added amount/timeline fixes (14,799; short Q&A 27.7; VV 32.4).
+- Common critique remains "outline as a shot list": 算账/送汤/吃醋/协议 loops; money/timeline
+  contradictions; antagonists and heroine give in too fast. Repair is a two-pass pipeline, not a
+  single LoRA generation; single-shot acceptance still needs preference optimisation.
+- Offline DPO attempt: 29 pairs (human chosen vs merge9 rejected) were scored via the server's
+  `/v1/completions` echo logprobs under adapter and stock. Raw logp gives human -2.6..-3.0 vs
+  merge9 -0.4..-0.8 (s<0.3, no gradient); reference-centred Delta_ref=(aw-aw_s)-(al-al_s) ~ +0.05
+  gives s~0.51 and weights chosen 1.25 / rejected -0.25. A warm-started v16 run using these fixed
+  weights (217 rows, lr 1e-5, 1 epoch) is the offline DPO approximation; true pair-loss SimPO/DPO
+  with a reference model remains the principled single-shot route.
