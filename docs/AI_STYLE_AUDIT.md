@@ -294,3 +294,39 @@ human rows, trained with causal + ending + dialogue prompt, 3 epochs).
   or a post-pass.
 - Files: `overnight/V2M_EVAL.md`, `overnight/V76_SAMPLES.md` (in the private training
   workspace; public docs mirror the metrics).
+
+
+## 10. Outline-only long test (10k chars, temp 0, no skills) — first round: none pass (2026-12-23 14:15)
+
+User set a stricter acceptance protocol: romance only (rebirth / urban / harem all fine);
+one fixed outline; the writer receives **only the outline** (no skills, no banned-word or
+style rules), temperature 0; each generation must be **≥10,000 Chinese characters**
+(the opening of a 1M-word novel).  I judge first (cause/effect, templates, "一", nuanced
+thought, dialogue, reading feel, repetition), then the user reads and approves.
+
+Outline: `romance_reborn_v2` — a 2013 college-rebirth campus romance with three female
+leads, 8 chapters.  OpenCode bare caps at 3–4k chars per call even with high
+`max_tokens`, so the 10k test calls the same 1221 model directly with only the outline
+(no system prompt), temp 0, max_tokens 30000; outputs were 10.8–13.7k chars.
+
+| version | 一/1k | turns/1k | dialogue% | mean turn | adj short | 没+action | VV | 一下 | dramatic | 一X | template | max 5-gram | max 8-gram |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| human A / B | 18.9 / 18.6 | 15.4 / 17.7 | 27.4 / 28.8 | 17.9 / 16.2 | 1.7 / 3.2 | 1.3 / 1.1 | 5.3 / 14.5 | 1.5 / 0.7 | 1.6 / 1.4 | 1.9 / 2.0 | 0.8 / 0.7 | 4–5 | 2 |
+| stock (base) | 26.9 | 35.7 | 48.0 | 13.4 | 6.8 | 10.2 | 67.3 | 1.7 | 2.4 | 3.8 | 3.4 | 8 | 4 |
+| v2h-a12 | 22.3 | 38.9 | 44.9 | 11.5 | 11.2 | 4.6 | **17.6** | 1.6 | 3.2 | 3.4 | **2.4** | 6 | 3 |
+| v2l-a18 | 22.6 | 46.3 | 48.2 | 10.4 | 14.4 | 9.3 | 32.2 | 2.6 | 2.1 | 3.6 | 3.1 | 9 | 5 |
+| v2m-a18 | 22.8 | 35.4 | 49.3 | 13.9 | 5.5 | **2.5** | 67.1 | **1.1** | **0.9** | **2.2** | 3.0 | 8 | 6 |
+
+Evidence: all four open with the identical sentence "陈默是被一股馊味熏醒的。"; stock,
+v2m and v2l all end with a reflection ("心里想 / 心里默默 / 忽然觉得"), only v2h ends on an
+action; templates repeat heavily (`愣了一下` ×9 in stock, ×13 in v2l; `陈默看着她` ×8,
+`陈默笑了笑` ×7, `看着她的背影` ×6 in v2m; `苏青禾在旁边` ×8 in v2l).  Human 12k windows
+top out at 4–5 repeats of a 5-gram and 2 of an 8-gram.
+
+Verdict: **none passes**.  Training has a limited effect (v2h cuts VV 67→17.6 and
+templates 3.4→2.4; v2m cuts 没+action 10.2→2.5, 一下 1.7→1.1, dramatic 2.4→0.9, 一X 3.8→2.2,
+adjacent short turns 6.8→5.5), but opening, ending, VV, templates and turn count are still
+the base model's habits; the v7.x gains were mostly prompt rules rather than learned style.
+Next: stop adding prompt rules; retrain with longer (2–4k) template-free/causal/thought-rich
+human rows (150–300) or distil the passing v7.6/v7.8 drafts; more epochs/alpha; the
+outline-only 10k run becomes the sole acceptance test.
