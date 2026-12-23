@@ -78,7 +78,12 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   a different tell: tactile/grime-word density (quoted draft 85/1k narration vs
   human 2), weather openings (5–6/8 vs human ~15%) and non-causal description;
   a causal-chain prompt cut grime to 8.7 (old street) / 6.1 (city story) but
-  shortened dialogue turns.  Details in `docs/AI_STYLE_AUDIT.md` §6.
+  shortened dialogue turns.  A follow-up ending audit found human chapters end
+  on action (68–72%) or dialogue (24–27%) and only 3.8–4.6% end with a summary;
+  model drafts in the city story ended 3/3 with a summary/reflection.  A v7.4
+  ending rule brought that to 0/3 and 0/8 while keeping grime at 5.0 (city) and
+  9.4 (old street), but long-turn dialogue remains open.  Details in
+  `docs/AI_STYLE_AUDIT.md` §§6–7.
 - 🎭 **Style anchors**: "【风格】修仙" alone did not produce cultivation prose; adding 2–4 hard anchors (灵气/宗门/储物袋/灵邮驿) did.  See `docs/STYLE_ANCHORS.md` for per-genre anchors and the prompt template.
 - 🔍 **v2e/v3 checks**: 0% 30-char overlap against the corpus; same-prompt style
   probe shows 日常/恋爱/悬疑 switch but **修仙 needs explicit genre anchors**

@@ -202,3 +202,34 @@ rewrites narration).
 Sample rewrite of the quoted opening (same adapter): grime 85.4 → 0,
 sensory 97.6 → 8.8, person/event opening; a clean version still needs a pass
 to remove `没+action` / `V了V`.
+
+
+## 7. Chapter endings: summary/感叹 is an AI tell (2026-12-23 11:55)
+
+User liked the city v7.2 chapter but flagged the last sentence:
+"陈阳看着这两个女人一唱一和，觉得自己这趟回来，怕是没那么容易清静了。"
+The same chapter batch ended ch02 with "觉得这顿饭怕是躲不过去了" and ch03 with
+"心想，这清静是躲不成了" — each re-states the chapter's point.
+
+Measured ending types (last sentence):
+| ending | human book A (756 ch) | human book B (413 ch) | city v7.2 | city v7.4 | old-street v7.4 |
+|---|---|---|---|---|---|
+| action / event | 71.8% | 68.3% | 0/3 | 2/3 | 4/8 |
+| dialogue line | 24.3% | 27.1% | 0/3 | 1/3 | 4/8 |
+| summary / reflection | **3.8%** | **4.6%** | **3/3** | **0/3** | **0/8** |
+
+Rule added (v7.4): no chapter-ending summary, reflection or forecast; do not end
+with 觉得/明白/意识到/看来/怕是/注定/终于/原来/心想/心里想; end on a concrete action,
+a line of dialogue, or a new event (phone buzzes, door opens, someone enters,
+an object is put down, a person walks away); abrupt endings are fine.
+
+v7.4 results (v2l-a18):
+- City story: ending summary 0/3, action 2 + dialogue 1; grime 5.0, sens 6.6,
+  `V了V` 14.3 (human 5.3–14.5), endings/openings clean; dialogue 41.8%, turn
+  12.7, adjacent short turns 5.6, 没+action 11.1.
+- Old-street story: ending summary 0/8 (action 4 + dialogue 4); grime 9.4,
+  sens 13.4, weather openings 2/8; dialogue 47.4%, turn 12.2, adjacent short
+  turns 7.0.
+- Status: causality + de-literary description + ending fix are clearly better;
+  long-turn dialogue is still unsolved. Next: combine v6.7 dialogue rules with
+  v7.4 causal/ending rules, or add human narration-voice rows and retrain.
