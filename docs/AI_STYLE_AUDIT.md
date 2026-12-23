@@ -396,3 +396,34 @@ rows removed), outline-only prompts, 2 epochs/148 batches.
   sampling (temp>0 multiple candidates → metric+human selection → SFT), or de-prompted
   distillation of the v7.6/v7.8 prompted drafts; each still validated by the outline-only
   10k temp-0 test.  v4-a24 is mounted (health 200).
+
+
+## 13. Gemini web second-opinion review (2026-12-23 16:52)
+
+The v4-a18 10k outline-only draft was sent to Gemini web (Pro) with a six-part review
+brief (causality, templates, dialogue, thought, openings/endings, gap to human books),
+asking for ≥12 quoted problems + 1–10 scores + top-3 fixes + verdict.
+
+Scores: human-likeness **3.5**, dialogue **3.0**, description **4.0**, causal coherence
+**3.5**, nuanced thought **2.5** — verdict: "draft only, not a finished opening".
+
+Most useful findings (verified by counting):
+- **Catchphrases / relationship memes** (a layer our template metric missed):
+  `会算账` ×4, `欠一顿饭` ×10, `福星` ×3, `心里默默算了一笔账` ×3, `心里咯噔` ×3,
+  `慢走不送` ×2, `联名信` ×4, `营业执照` ×3, `吃醋` ×5, `脸一红` ×4, `瞪了他一眼` ×4,
+  `愣了一下` ×5.
+- **Causal/motivation gaps**: deal terms jump from 5% to 70/30 without setup; the
+  heroine preps licences and a 12-shop joint letter with fingerprints (god's-eye view);
+  the protagonist partners with the woman who ruined him last life without hesitation.
+- **"Accounting" reads like Excel/customer service**, not lived conflict; the female
+  lead talks like a legal intern.
+- **Thoughts are labels** (`心里默默…`, `心里咯噔…`); jealousy is a three-piece set
+  (step halts / glare / blush); no guilt, testing, fear of exposure.
+- Standard "rebirth wake-up + stale smell + ex's breakup text + Nokia date" opening;
+  chapter ends mostly land on a summary (`心里默默算账 / 先把外卖做起来`) instead of a hook.
+
+Gemini did not see the outline, so the 5%→70/30 jump is partly outline-driven, but the
+missing setup and the invented licences/letter are the model's.  This review motivated
+(a) adding 3/4/6-gram catchphrase checks to `long_audit.py`, (b) a v5 distillation run
+(de-prompted style-guided drafts + thinking draft + human long chapters), and
+(c) preparing catchphrase/relationship-meme negatives for a DPO/rejection-sampling pass.
