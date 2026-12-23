@@ -478,3 +478,40 @@ with continuity checked separately from prose metrics.
   were added, and a fixed LoRA-init seed was introduced.
 - On-policy DPO + KL (the main suggestion) is not implemented yet; v9/v10 negative-row
   experiments (model-generated rejects) failed and are not used for the current adapter.
+
+
+## 15. Stock baseline, blind A/B, and the "account-book dialogue" failure (2026-12-24)
+
+### What the LoRA actually changes vs. the untuned base
+Same fixed outline, outline-only prompt, temperature 0, no style rules; only the LoRA adapter differs.
+The base (`stock`) already produces the "算账/协议/抽成" motif: in one 10k sample, `算账` 9.5/10k chars,
+`账` 28.5/10k, `协议` 18.3/10k; `merge9` gives 9.0 / 29.4 / 17.1 — essentially unchanged.
+What the LoRA *does* move is surface rhythm: template 3.4 -> 1.5 per 1k, VV 67.3 -> 28.5 per 10k,
+short-Q&A runs 35 -> 26, duplicate paragraphs 2 -> 0, summary endings 1 -> 0. But dialogue share rises
+48.0% -> 51.3% (human ~27%), and psych/sensory word rates do not improve (4.2/4.9 -> 3.7/4.4 per 1k).
+
+### Blind A/B rather than labelled reviews
+A tagged fair review (telling the reviewer which sample was base vs LoRA) scored stock higher
+(5.0/5.5/5.0/6.0/4.5) than merge9 (4.5/5.0/4.0/5.0/3.5). Repeating it **blind** (A = stock, B = merge9,
+same outline) reversed the result: merge9 6.5/6.5/6.0/6.0/6.0 vs stock 5.5/5.5/6.0/5.0/5.0; reviewer
+picked merge9 ("B has the drive of a web-novel opening; A reads like an outline handed in").
+Lesson: identify/expectation bias is large; use blind A/B against stock for acceptance.
+
+### The remaining failure is domain/data, not only SFT mechanics
+Blind review's common criticism: "the whole rebirth/revenge/romance tension is reduced to public
+price-haggling plus mechanical triangle jealousy; 10k chars read like one scene restaged eight times".
+User feedback matches: short question -> short answer "account-book" exchanges
+("还没，在算账。" / "算什么账？" / "算你请我吃的那顿饭值多少钱。").
+The fixed outline is a business/rebate/contract revenge plot, while the five romance books used for
+training contain almost no business negotiation scenes (`算账` ~0/10k in 40 human chapters).
+The model therefore invents business dialogue from the outline itself, in short Q&A form.
+
+### Next experiment (v16)
+Mine **human business/negotiation** material from three of the 17 corpus books
+(`都重生了谁谈恋爱啊`, `亏成首富从游戏开始`, `我的26岁女房客`): selected 26 chapters and
+36 long-turn dialogue windows with business-keyword density 80–325/10k, short-Q&A pairs
+0–8/10k, mean turn 22–34, template ~0, VV 0–23. Train on these plus the narration/psychology
+rows (v14) and v6/merge9 surface stability, then evaluate by **blind A/B vs stock** and
+user-experience metrics (shortQ->A pairs, `算账/账/协议/抽成`, psych/sensory, dialogue share).
+If this still produces the account-book rhythm, the next step is preference optimisation
+(DPO/SimPO with human business dialogue as chosen and current account-book outputs as rejected).
