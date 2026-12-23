@@ -217,6 +217,8 @@ def _resolve_total_steps(cfg, n_batches=None):
     mb = cfg.get("max_batches") or n_batches
     if not mb:
         return 0
+    if tr.get("pref"):
+        mb = int(mb) // 2
     return int(math.ceil(int(mb) / max(1, int(tr.get("accum", 1)))))
 
 
@@ -257,6 +259,10 @@ def worker(cfg, rank):
     grad_clip = float(cfg.get("train", {}).get("grad_clip", 1.0))
     lc = cfg.get("lora")
     own_ckpt = os.path.join(cfg.get("ckpt_dir", "/tmp"), f"rank{rank}", "latest.pt")
+    pref_info = None
+    pref_ce = None
+    pref_ref_w = 0.0
+    pref_n = 0
     while True:
         watchdog.touch()
         msg = recv_obj(conn_in)
@@ -322,7 +328,72 @@ def worker(cfg, rank):
             am = batch.get("attention_mask")
             am = am.to(dev) if am is not None else None
             out_state, info = stage.run(state, input_ids, attention_mask=am, grad=True)
-            if rank < 3:
+            pref = msg.get("pref")
+            if pref is not None:
+                role = pref["role"]
+                if rank < 3:
+                    send_obj(conn_out, {"op": "train_fwd", "batch": batch, "state": to_cpu_state(out_state),
+                                        "batch_idx": msg["batch_idx"], "pref": pref})
+                    g = recv_obj(conn_out)
+                    if role == "w":
+                        assert g["op"] == "pref_hold", g
+                        pref_info = info
+                        send_obj(conn_in, {"op": "pref_hold", "pair": pref["pair"],
+                                           "nll": g.get("nll"), "n": g.get("n")})
+                        watchdog.touch()
+                        continue
+                    assert g["op"] == "grad" and g.get("role") == "l", g
+                    dh, dp = stage.backward_from_grad(info, g["d_hidden"].to(dev), g["d_pre"].to(dev))
+                    send_obj(conn_in, {"op": "grad", "role": "l", "d_hidden": dh.detach().cpu(),
+                                       "d_pre": dp.detach().cpu(), "loss": g.get("loss"), "n": g.get("n"),
+                                       "batch_idx": msg["batch_idx"]})
+                    g2 = recv_obj(conn_out)
+                    assert g2["op"] == "grad" and g2.get("role") == "w", g2
+                    dh2, dp2 = stage.backward_from_grad(pref_info, g2["d_hidden"].to(dev), g2["d_pre"].to(dev))
+                    send_obj(conn_in, {"op": "grad", "role": "w", "d_hidden": dh2.detach().cpu(),
+                                       "d_pre": dp2.detach().cpu(), "loss": g2.get("loss"), "n": g2.get("n"),
+                                       "batch_idx": msg["batch_idx"]})
+                    pref_info = None
+                else:
+                    loss_mask = batch["loss_mask"].to(dev)
+                    if role == "w":
+                        ce_w, n_w, info_w = stage.loss_from_state(out_state, input_ids, loss_mask, grad=True)
+                        pref_info = info
+                        pref_ce = ce_w
+                        pref_n = n_w
+                        pref_ref_w = float(batch.get("ref_avglogp", torch.tensor([0.0])).flatten()[0].item())
+                        send_obj(conn_in, {"op": "pref_hold", "pair": pref["pair"],
+                                           "nll": float(ce_w.detach()), "n": n_w})
+                        watchdog.touch()
+                        continue
+                    ce_l, n_l, info_l = stage.loss_from_state(out_state, input_ids, loss_mask, grad=True)
+                    pref_cfg = tr.get("pref", {})
+                    beta = float(pref_cfg.get("beta", 0.5))
+                    lam = float(pref_cfg.get("lambda", 1.0))
+                    ref_l = float(batch.get("ref_avglogp", torch.tensor([0.0])).flatten()[0].item())
+                    delta = beta * ((-pref_ce - pref_ref_w) - (-ce_l - ref_l))
+                    s_raw = torch.sigmoid(delta)
+                    loss_s = -torch.log(s_raw)
+                    s = s_raw.detach()
+                    a = max(1, accum)
+                    c_w = (lam + s * beta) / a
+                    c_l = (-s * beta) / a
+                    (c_l * ce_l).backward()
+                    d_hidden = info["in_hidden"].grad
+                    d_pre = info["in_pre"].grad
+                    send_obj(conn_in, {"op": "grad", "role": "l", "d_hidden": d_hidden.detach().cpu(),
+                                       "d_pre": d_pre.detach().cpu(),
+                                       "loss": float((loss_s + lam * ce_w.detach()).detach()),
+                                       "n": int(pref_n + n_l), "batch_idx": msg["batch_idx"]})
+                    (c_w * pref_ce).backward()
+                    d_hidden2 = pref_info["in_hidden"].grad
+                    d_pre2 = pref_info["in_pre"].grad
+                    send_obj(conn_in, {"op": "grad", "role": "w", "d_hidden": d_hidden2.detach().cpu(),
+                                       "d_pre": d_pre2.detach().cpu(),
+                                       "loss": float((loss_s + lam * ce_w.detach()).detach()),
+                                       "n": int(pref_n + n_l), "batch_idx": msg["batch_idx"]})
+                    pref_info = None
+            elif rank < 3:
                 send_obj(conn_out, {"op": "train_fwd", "batch": batch, "state": to_cpu_state(out_state),
                                     "batch_idx": msg["batch_idx"]})
                 g = recv_obj(conn_out)
@@ -803,6 +874,116 @@ def run_suffix(cfg, rank):
     send_obj(conn_out, {"op": "finish"})
 
 
+def run_suffix_pref(cfg, rank):
+    """True pair-loss DPO/SimPO suffix: chosen (w) then rejected (l) per pair.
+    Loss = -log sigmoid(beta*((avglogp_w-ref_w)-(avglogp_l-ref_l))) + lambda*CE_w.
+    """
+    from stage import Stage
+
+    assert rank == 0
+    conn_in, conn_out = setup_link(cfg, rank)
+    dev = cfg.get("device", "cuda")
+    layout = cfg["suffix_layout"]
+    lc = cfg["lora"]
+    ckpt_dir = cfg["ckpt_dir"]
+    stage_dir = os.path.join(ckpt_dir, "rank0")
+    os.makedirs(stage_dir, exist_ok=True)
+    ckpt_path = os.path.join(stage_dir, "latest.pt")
+    start_batch = 0
+    if os.path.exists(ckpt_path):
+        obj = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        start_batch = int(obj.get("next_batch") or 0)
+    start_pair = start_batch // 2
+    print(f"[rank0] pref suffix: start_pair={start_pair} next_batch={start_batch}", flush=True)
+
+    stage = Stage(model_dir=cfg["model_dir"], layers=layout[0], device=dev, has_embed=False,
+                  has_head=False, engram_layers=cfg.get("engram_layers", []),
+                  tok_map_path=cfg.get("tok_map_path"),
+                  attn_impl=cfg.get("train", {}).get("attn_impl", "eager"),
+                  grad_ckpt=bool(cfg.get("train", {}).get("grad_checkpoint", False)))
+    _seed_all(int(cfg.get("train", {}).get("seed", 20261223)))
+    stage.attach_lora([li for li in lc["layers"] if li in stage.layers], targets=lc.get("targets"), rank=lc["rank"], alpha=lc["alpha"])
+    saved_opt = None
+    if os.path.exists(ckpt_path):
+        obj = _load_ckpt(stage, ckpt_path)
+        saved_opt = obj.get("optimizer")
+        print(f"[rank0] resumed pref ckpt next_batch={obj.get('next_batch')}", flush=True)
+    tr = cfg.get("train", {})
+    opt = torch.optim.AdamW([p for _, p in stage.lora_params], lr=tr["lr"],
+                            betas=(0.9, 0.95), weight_decay=float(tr.get("weight_decay", 0.0)))
+    if saved_opt is not None:
+        opt.load_state_dict(saved_opt)
+    send_obj(conn_out, {"op": "build", "layers": layout[1], "next_layers": layout[2],
+                        "next_layers2": layout[3], "has_embed": False, "lora": True,
+                        "has_head": True})
+    ack = recv_obj(conn_out)
+    assert ack["op"] == "built", ack
+    print("[rank0] pref chain built", flush=True)
+    cache_dir = cfg["h30_cache_dir"]
+    batches = list_batches(cfg["batch_dir"])
+    if cfg.get("max_batches"):
+        batches = batches[: int(cfg["max_batches"])]
+    n_pairs = len(batches) // 2
+    if cfg.get("max_pairs"):
+        n_pairs = min(n_pairs, int(cfg["max_pairs"]))
+    accum = int(tr["accum"])
+    base_lr = float(tr["lr"]); lr_sched = tr.get("lr_schedule", "constant")
+    warmup_frac = float(tr.get("warmup_frac", 0.08)); min_lr_frac = float(tr.get("min_lr_frac", 0.1))
+    total_steps = int(math.ceil(n_pairs / max(1, accum)))
+    save_every = int(tr.get("save_every_steps", 4)); grad_clip = float(tr.get("grad_clip", 1.0))
+    step = start_pair // max(1, accum); pending = 0; ntok_total = 0; t0 = time.time(); end_batch = start_pair * 2
+    for p in range(start_pair, n_pairs):
+        watchdog.touch()
+        iw, il = 2 * p, 2 * p + 1
+        end_batch = 2 * (p + 1)
+        bw = load_batch(cfg["batch_dir"], iw); rw = torch.load(os.path.join(cache_dir, f"{iw:06d}.pt"), map_location="cpu", weights_only=False)
+        sw = to_device_state(rw["state"], dev); hw = sw["hidden"].detach().requires_grad_(True); pw = sw["pre"].detach().requires_grad_(True)
+        stw = {"hidden": hw, "pre": pw, "selected_entries": sw.get("selected_entries"), "candidate_entries": sw.get("candidate_entries"), "shared_kv": sw.get("shared_kv")}
+        outw, infow = stage.run(stw, bw["input_ids"].to(dev), attention_mask=(bw.get("attention_mask").to(dev) if bw.get("attention_mask") is not None else None), grad=True)
+        send_obj(conn_out, {"op": "train_fwd", "batch": bw, "state": to_cpu_state(outw), "batch_idx": iw, "pref": {"pair": p, "role": "w"}})
+        h = recv_obj(conn_out); assert h["op"] == "pref_hold", h
+        bl = load_batch(cfg["batch_dir"], il); rl = torch.load(os.path.join(cache_dir, f"{il:06d}.pt"), map_location="cpu", weights_only=False)
+        sl = to_device_state(rl["state"], dev); hl = sl["hidden"].detach().requires_grad_(True); pl = sl["pre"].detach().requires_grad_(True)
+        stl = {"hidden": hl, "pre": pl, "selected_entries": sl.get("selected_entries"), "candidate_entries": sl.get("candidate_entries"), "shared_kv": sl.get("shared_kv")}
+        outl, infol = stage.run(stl, bl["input_ids"].to(dev), attention_mask=(bl.get("attention_mask").to(dev) if bl.get("attention_mask") is not None else None), grad=True)
+        send_obj(conn_out, {"op": "train_fwd", "batch": bl, "state": to_cpu_state(outl), "batch_idx": il, "pref": {"pair": p, "role": "l"}})
+        g = recv_obj(conn_out); assert g["op"] == "grad" and g.get("role") == "l", g
+        stage.backward_from_grad(infol, g["d_hidden"].to(dev), g["d_pre"].to(dev))
+        g2 = recv_obj(conn_out); assert g2["op"] == "grad" and g2.get("role") == "w", g2
+        stage.backward_from_grad(infow, g2["d_hidden"].to(dev), g2["d_pre"].to(dev))
+        pending += 1; ntok_total += int(g.get("n", 0)); loss = float(g.get("loss", 0.0))
+        if pending >= accum:
+            if grad_clip and grad_clip > 0:
+                torch.nn.utils.clip_grad_norm_([x for _, x in stage.lora_params], grad_clip)
+            if lr_sched == "cosine" and total_steps > 0:
+                _apply_lr(opt, base_lr, step, total_steps, warmup_frac, min_lr_frac)
+            opt.step(); opt.zero_grad(set_to_none=True); pending = 0; step += 1
+            el = time.time() - t0
+            print(f"[rank0] pref step {step} pair {p} loss={loss:.4f} ntok={g.get('n')} elapsed={el:.0f}s lr={opt.param_groups[0]['lr']:.3g}", flush=True)
+            if save_every and step % save_every == 0:
+                _save_ckpt(stage, ckpt_path, end_batch, opt.state_dict())
+                send_obj(conn_out, {"op": "save", "next_batch": end_batch}); ack = recv_obj(conn_out); assert ack["op"] == "saved", ack
+                print(f"[rank0] pref ckpt saved at step {step} next_batch={end_batch}", flush=True)
+        del outw, infow, outl, infol, stw, stl, sw, sl, bw, bl, rw, rl
+        if (p + 1) % 8 == 0:
+            torch.cuda.empty_cache()
+    if pending > 0:
+        if grad_clip and grad_clip > 0:
+            torch.nn.utils.clip_grad_norm_([x for _, x in stage.lora_params], grad_clip)
+        if lr_sched == "cosine" and total_steps > 0:
+            _apply_lr(opt, base_lr, step, total_steps, warmup_frac, min_lr_frac)
+        opt.step(); opt.zero_grad(set_to_none=True); step += 1
+        print(f"[rank0] pref flushed {pending} pending pairs at end (step {step})", flush=True)
+        pending = 0
+    if end_batch > start_pair * 2:
+        _save_ckpt(stage, ckpt_path, end_batch, opt.state_dict())
+        send_obj(conn_out, {"op": "save", "next_batch": end_batch}); ack = recv_obj(conn_out); assert ack["op"] == "saved", ack
+        print(f"[rank0] pref suffix finished; final ckpt next_batch={end_batch}", flush=True)
+    else:
+        print("[rank0] pref: no new pairs to train", flush=True)
+    send_obj(conn_out, {"op": "finish"})
+
+
 def main():
     watchdog.start()
     if os.environ.get("V41_MOCK") == "1":
@@ -825,7 +1006,10 @@ def main():
         if args.mode == "prefix":
             run_prefix(cfg, 0)
         else:
-            run_suffix(cfg, 0)
+            if cfg.get("train", {}).get("pref"):
+                run_suffix_pref(cfg, 0)
+            else:
+                run_suffix(cfg, 0)
     else:
         worker(cfg, args.rank)
 

@@ -634,3 +634,17 @@ pass because that dropped chapter 8 and copied the original) was tested on merge
   gives s~0.51 and weights chosen 1.25 / rejected -0.25. A warm-started v16 run using these fixed
   weights (217 rows, lr 1e-5, 1 epoch) is the offline DPO approximation; true pair-loss SimPO/DPO
   with a reference model remains the principled single-shot route.
+
+
+## 23. True pair-loss DPO/SimPO implementation (2026-12-24)
+
+The ring pipeline was extended with a preference mode (`train.pref`): each pair runs chosen (w) then
+rejected (l); rank 3 computes average log-probs, s = sigmoid(beta * ((avglogp_w - ref_w) -
+(avglogp_l - ref_l))), loss = -log s + lambda * CE_w; gradients are (lambda + s*beta)/accum on
+chosen and -s*beta/accum on rejected. Reference log-probs come from the stock model via
+`/v1/completions` echo and are stored per batch (`ref_avglogp`). The run warm-starts from v16 with
+gradient checkpointing; 29 human-chosen vs merge9-rejected pairs (6 overly long pairs dropped),
+2 epochs = 54 pairs, 4 pairs/accum = 14 steps, lr 1e-5, beta 0.5, lambda 1.0. A 4-pair smoke test
+passed (loss 3.39/3.21). This is the first real pair-loss preference run; earlier fixed-weight
+offline DPO failed (11,323 chars, short Q&A 70.7, 5 duplicate paragraphs/93-char repeat, 5 summary
+endings). Results will be compared against v16/merge9 blind.
