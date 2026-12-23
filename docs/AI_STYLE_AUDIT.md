@@ -535,3 +535,21 @@ raised sensory words (4.4 -> 6.2/1k) and beat merge9 in blind A/B (6.0/6.0/6.0/5
 rose (50.3%, 3.9/1k). Hypothesis: the 36 Q&A-dense business dialogue windows over-taught
 question-answer rhythm. v17 therefore keeps the 26 business chapters + narration/psychology rows,
 drops the business windows, and warm-starts from merge9.
+
+
+## 17. The short-Q&A trade-off and warm-start fragility (2026-12-24)
+
+The v16 business run beat merge9 in blind A/B (6.0/6.0/6.0/5.5/5.5 vs 5.5/5.5/5.0/4.5/4.5) and cut the
+business motifs, but short Q->A pairs rose to 71.5/10k. Follow-ups:
+- v17 (business chapters only, no business windows, warm-start from merge9) collapsed: 28 duplicate
+  paragraphs, 600-char repeat, 18,750 chars, short Q->A 57.1/10k.
+- merge17 (0.5 merge9 + 0.5 v16) collapsed: 40 duplicate paragraphs, 600-char repeat, short Q->A 42.8.
+- merge18 (0.3 merge9 + 0.7 v16): stable but short Q->A 77.9/10k, adj 16.8.
+- v16-a20: 10,858 chars, short Q->A 68.2, template 3.6, 2 summary endings.
+Short Q->A is stubborn: stock 47.6, merge9 38.3, v14 41.9; business data pushes it to 68-78/10k.
+Warm-starting from merge9 and continuing training (v13, v17, merge17) collapses easily; v16's
+balanced blend did not collapse but inherited the Q&A problem.
+Next: a from-scratch run (v18) on 73 narration chapters + 16 psychology windows + 10 dialogue windows
++ 26 business chapters (no business windows), 2 epochs, lr 1.5e-4; if short Q->A stays high, the
+next step is preference optimisation (SimPO/DPO with human business/narration as chosen and current
+short-Q&A outputs as rejected), since SFT alone trades description/psychology against Q&A rhythm.
