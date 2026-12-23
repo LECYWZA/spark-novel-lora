@@ -330,3 +330,38 @@ the base model's habits; the v7.x gains were mostly prompt rules rather than lea
 Next: stop adding prompt rules; retrain with longer (2–4k) template-free/causal/thought-rich
 human rows (150–300) or distil the passing v7.6/v7.8 drafts; more epochs/alpha; the
 outline-only 10k run becomes the sole acceptance test.
+
+
+## 11. v3 retrain: outline-only long human chapters (2026-12-23 15:10)
+
+Diagnosis: v2m was trained with long style-rule prompts (v7.4) while the bare test gave
+only an outline, so training and test distributions did not match; training windows were
+also 500–800-char dialogue-heavy.  v3 fixes this:
+
+- 74 romance rows: 40 whole human chapters (1.2–2.6k chars, 8 each from five romance
+  books) + 34 short v2h romance rows; **user prompt = outline only** (book + characters +
+  120–180-char chapter outline + "write this chapter, ~X chars"), no style/banned-word
+  rules; outlines generated from the text by the base model.
+- 1 epoch / 74 batches / max_len 3072 / target 80,842 tokens; ~15.5 min.
+- Same 10k outline-only temp-0 test:
+
+| version | 一/1k | turns/1k | dialogue% | mean turn | ≤8-char% | adj short | 没+action | VV | 一下 | dramatic | 一X | template | max 5g | max 8g | ending summary |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| human A/B | 18.9/18.6 | 15.4/17.7 | 27/29 | 17.9/16.2 | 33/42 | 1.7/3.2 | 1.3/1.1 | 5.3/14.5 | 1.5/0.7 | 1.6/1.4 | 1.9/2.0 | 0.8/0.7 | 4–5 | 2 | 3.8–4.6% |
+| stock | 26.9 | 35.7 | 48.0 | 13.4 | 44.9 | 6.8 | 10.2 | 67.3 | 1.7 | 2.4 | 3.8 | 3.4 | 8 | 4 | 2/8 |
+| v2m-a18 | 22.8 | 35.4 | 49.3 | 13.9 | 41.6 | 5.5 | 2.5 | 67.1 | 1.1 | 0.9 | 2.2 | 3.0 | 8 | 6 | 2/8 |
+| v3-a12 | 26.0 | 48.0 | 53.7 | 11.2 | 57.4 | 15.5 | 6.2 | 42.8 | 1.9 | 2.4 | 2.9 | 2.7 | 8 | 4 | 1/8 |
+| v3-a18 | 22.9 | 37.6 | 48.8 | 13.0 | 47.0 | 7.9 | 9.2 | 36.3 | 1.3 | 2.6 | 3.0 | 2.6 | 5 | 4 | 3/8 |
+| **v3-a24** | 25.0 | 40.2 | 48.8 | 12.1 | 49.1 | 9.3 | 9.2 | **23.1** | **1.4** | **1.5** | 2.8 | **1.2** | 6 | 4 | **1/8** |
+
+v3-a24 is the best raw-style adapter so far: template 1.2/1k (stock 3.4; human 0.7–0.8),
+`V了V` 23.1 (stock 67; human 5.3–14.5; v2h-a12 17.6 lowest), dramatic 1.5 and 一下 1.4
+inside human range, ending summaries 1/8 (stock/v2m 2–3/8), and the prose contains
+concrete old debts ("嘴贱税" 5 mao, three meals owed) and mouth-hard/soft-heart beats.
+Still failing: 一/1k 25.0 (human 18.6–18.9), dialogue fragmentation (40.2 turns/1k,
+49.1% ≤8-char, 9.3 adjacent short turns, 48.8% dialogue, mean 12.1), sentence mean 58.4
+(human 36–45), 没+action 9.2, grime 6.6, and 5/8-gram repetition 6/4 (human 4–5/2:
+`忽然想起来上一世` ×6, `苏青禾瞪他` ×5, `陈默嘿嘿一笑` ×4, `抿了抿嘴` ×4).  Alpha trend
+24 > 18 > 12; next: alpha 30/36, a second epoch, and targeted fixes for 一 density,
+dialogue fragmentation, sentence length, 没+action and repeated lines.  1221 mounts
+v3-a24 (health 200).
