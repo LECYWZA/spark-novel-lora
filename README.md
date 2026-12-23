@@ -66,10 +66,14 @@ adapter exporter, evaluation utilities, and the lessons from our first runs.
   (756 + 413 chapters) per chapter, then compared model versions on an 8-chapter
   serial.  Model v2h-a12 was 5/5 in the human extreme tail (ledger dialogue:
   6.5-char turns, 76% ≤8 chars, 18% questions; action strings: 27 `没+action`
-  / 10k, 22 `V了V` / 10k).  A new prompt fixes quantities; human-only **v2j**
+  / 10k, 67 `V了V` / 10k).  A new prompt fixes quantities; human-only **v2j**
   training fixes habits (v2j-a18: 没+action 22→4.9, turns 7.7→11.8, questions
   19.6→31.1, adjacent short turns 12.3→5.7).  `V了V` and turn length remain
-  open; banning `V了V` outright only shifts the tic.  Protocol, thresholds and
+  open; banning `V了V` outright only shifts the tic.  A follow-up round showed
+  data filtering alone did not move `V了V` (54/10k); a prompt with positive
+  dialogue/description examples and no short reply words did: v2k-a18 + v6.5/6.6
+  gives 14–18-char turns, 32–34% questions, 0.9–2.9 adjacent short turns and
+  25–38 `V了V`, at the cost of 38–47% dialogue share.  Protocol, thresholds and
   per-chapter tables in `docs/AI_STYLE_AUDIT.md`.
 - 🎭 **Style anchors**: "【风格】修仙" alone did not produce cultivation prose; adding 2–4 hard anchors (灵气/宗门/储物袋/灵邮驿) did.  See `docs/STYLE_ANCHORS.md` for per-genre anchors and the prompt template.
 - 🔍 **v2e/v3 checks**: 0% 30-char overlap against the corpus; same-prompt style

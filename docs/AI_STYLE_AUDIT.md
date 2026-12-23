@@ -17,8 +17,8 @@ the numbers below are reproducible from the same definitions.
 2. **Action-string description** — `didn't answer`, `walked two steps`,
    `pushed the handle`, `his hand sank`, `looked up at him`, `as if the lamp
    was worth studying`, `the key turned in her hand without entering the lock`.
-   Model v2h-a12: 27 `没+action` per 10k chars (human 1.1–1.3), 22 `V了V`
-   reduplicated actions (human 2–6), 22 body-part terms (human 4–4.6),
+   Model v2h-a12: 27 `没+action` per 10k chars (human 1.1–1.3), 67 `V了V`
+   reduplicated actions (human 5.3–14.5), 22 body-part terms (human 4–4.6),
    mean narration sentence 26.3 chars (human 36–45).
 
 ## 2. Human per-chapter baseline (whole books)
@@ -36,7 +36,7 @@ not samples:
 | adjacent short turns / 1k | 1.5 (0.4–3.4) | 2.8 (1.2–5.7) | >6: 0.7% / 7.3% |
 | narration sentence mean | 35.5 (31.5–41.3) | 44.2 (37.3–52.8) | <30: 3.3% / 0.2% |
 | `没+action` / 10k | 0 (0–3.9) | 0 (0–4.0) | >10: 1.3% / 0.5% |
-| `V了V` / 10k | 0 (0–7.2) | 5.2 (0–13.4) | >12: 1.5% / 12.6% |
+| `V了V` / 10k (all) | 3.8 (0–11.5) | 13.3 (4.9–24.7) | >25: 0.4% / 9.7% |
 | body-part terms / 10k | 3.7 (0–11.2) | 2.8 (0–10.0) | >15: 3.7% / 2.7% |
 
 Key points:
@@ -52,7 +52,7 @@ Key points:
 
 ## 3. Review calibration
 
-Flag a chapter when any of: `没+action >10/10k`, `V了V >12/10k`,
+Flag a chapter when any of: `没+action >10/10k`, `V了V >25/10k`,
 `turn mean <10`, `adjacent short turns >6/1k`, `narration mean <30`,
 `body terms >15/10k`; narration mean >55 is an over-long hint (human p90≈52.8,
 a24 53.8, v2j-a18 ch3 68.4).  For a whole book, count over-threshold chapters and
@@ -82,18 +82,31 @@ alone is not enough — the model shifts to another tic (see §5).
 
 | version | dialogue% | turn mean | ≤8 char% | question% | adj short/1k | narration | 没+action | V了V | body |
 |---|---|---|---|---|---|---|---|---|---|
-| human A | 27.4 | 17.9 | 32.7 | 34.6 | 1.7 | 36.0 | 1.3 | 2.0 | 4.6 |
-| human B | 28.8 | 16.2 | 41.7 | 31.9 | 3.2 | 44.9 | 1.1 | 5.9 | 4.0 |
-| v2h-a12 · old prompt | 24.9 | 7.7 | 65.2 | 19.6 | 12.3 | 29.3 | 22.3 | 33.9 | 5.4 |
-| v2h-a12 · v6 prompt | 34.9 | 12.6 | 42.2 | 27.4 | 4.5 | 42.8 | 9.3 | 19.7 | 4.5 |
-| v2j-a12 · v6 | 35.5 | 12.4 | 40.3 | 21.6 | 4.6 | 39.2 | 6.3 | 29.7 | 0.9 |
-| **v2j-a18 · v6** | **30.2** | **11.8** | **47.2** | **31.1** | **5.7** | **46.1** | **4.9** | **17.8** | **4.7** |
-| v2j-a18 · v6.1 (ban V了V) | 35.4 | 10.4 | 47.8 | 30.2 | 7.5 | 37.9 | 15.4 | 13.1 | 3.5 |
-| v2j-a24 · v6 | 36.4 | 12.1 | 45.1 | 28.0 | 6.4 | 53.8 | 7.6 | 26.6 | 4.5 |
+| human A | 27.4 | 17.9 | 32.7 | 34.6 | 1.7 | 36.0 | 1.3 | 5.3 | 4.6 |
+| human B | 28.8 | 16.2 | 41.7 | 31.9 | 3.2 | 44.9 | 1.1 | 14.5 | 4.0 |
+| v2h-a12 · old prompt | 24.9 | 7.7 | 65.2 | 19.6 | 12.3 | 29.3 | 22.3 | 67.3 | 5.4 |
+| v2h-a12 · v6 prompt | 34.9 | 12.6 | 42.2 | 27.4 | 4.5 | 42.8 | 9.3 | 47.1 | 4.5 |
+| v2j-a12 · v6 | 35.5 | 12.4 | 40.3 | 21.6 | 4.6 | 39.2 | 6.3 | 62.3 | 0.9 |
+| **v2j-a18 · v6** | **30.2** | **11.8** | **47.2** | **31.1** | **5.7** | **46.1** | **4.9** | **54.7** | **4.7** |
+| v2j-a18 · v6.1 (ban V了V) | 35.4 | 10.4 | 47.8 | 30.2 | 7.5 | 37.9 | 15.4 | 28.3 | 3.5 |
+| v2j-a18 · v6.2 (prompt only) | 39.7 | 11.5 | 43.3 | 30.8 | 6.7 | 42.6 | 12.1 | 43.2 | 0.0 |
+| v2j-a24 · v6 | 36.4 | 12.1 | 45.1 | 28.0 | 6.4 | 53.8 | 7.6 | 58.4 | 4.5 |
+| v2k-a12 · v6 | 35.5 | 11.3 | 44.4 | 26.5 | 5.4 | 47.0 | 7.7 | 57.0 | 1.7 |
+| v2k-a18 · v6 | 33.5 | 11.5 | 47.7 | 30.5 | 6.9 | 52.0 | 8.3 | 54.0 | 3.3 |
+| v2k-a24 · v6 | 37.0 | 11.5 | 43.1 | 28.1 | 6.9 | 50.7 | 4.2 | 64.5 | 7.9 |
+| v2k-a18 · v6.4 | 46.6 | 16.8 | 20.7 | 31.8 | 1.0 | 50.6 | 5.0 | 25.2 | 9.9 |
+| **v2k-a18 · v6.5** | 40.8 | **17.9** | 18.4 | **33.6** | **0.9** | 52.2 | 7.1 | **26.8** | **0.0** |
+| **v2k-a18 · v6.6** | 37.9 | 14.4 | 29.1 | 31.7 | 2.9 | 46.9 | 5.9 | 38.2 | 3.2 |
+| v2j-a18 · v6.6 (old data) | 34.1 | 14.1 | 26.9 | 32.3 | 2.2 | 40.3 | 3.4 | 36.8 | 1.7 |
+| **v2l-a12 · v6.6** | 37.0 | **14.5** | **32.2** | **33.1** | 3.0 | **37.9** | 7.5 | 34.2 | 2.8 |
+| v2l-a18 · v6.5 | 41.1 | 17.3 | 23.4 | 31.8 | 2.2 | 45.0 | 7.1 | 31.2 | 0.0 |
+| v2l-a12 · v6.5 | 38.5 | 17.0 | 21.3 | 29.8 | 1.1 | 39.8 | 5.9 | 36.1 | 2.4 |
+| **v2l-a18 · v6.6** | 36.5 | 13.4 | 31.7 | 27.4 | 3.2 | 44.8 | 4.8 | **32.2** | **4.6** |
 
 Over-threshold chapters out of 8 (order: 没+action / V了V / turn<10 / adj short /
-narration<30 / body>15): old prompt 7/6/8/8/4/0; v2h-a12-v6 4/6/0/3/1/1;
-v2j-a12 2/5/2/3/1/0; **v2j-a18 2/6/2/4/2/0**; v6.1 4/3/4/4/1/0; a24 3/5/2/3/0/1.
+narration<30 / body>15): old prompt 7/8/8/8/4/0; v2h-a12-v6 4/7/0/3/1/1;
+v2j-a12 2/7/2/3/1/0; **v2j-a18 2/7/2/4/2/0**; v6.1 4/4/4/4/1/0; v6.2 4/6/1/4/1/0;
+a24 3/7/2/3/0/1.
 
 Findings:
 - A careful prompt fixes **quantity** (dialogue ratio, sentence length,
@@ -103,10 +116,39 @@ Findings:
   multi-turn dialogue excerpts from the two books; 3 epochs) improves over
   v2h-a12 on every dialogue metric and on `没+action`, and is the best so far
   at alpha 18.
-- Banning all `V了V` in the prompt (v6.1) lowers `V了V` 17.8 → 13.1 but raises
-  `没+action` 4.9 → 15.4 and shortens turns 11.8 → 10.4 — the tic migrates.
+- `V了V` must be counted as **all** single-char reduplicated verbs
+  (`([\u4e00-\u9fff])了\1`); an earlier restricted list undercounted humans
+  (2–6 vs the real 5.3–14.5).
+- Banning all `V了V` in the prompt (v6.1) lowers `V了V` 54.7 → 28.3 (still above
+  human) but raises `没+action` 4.9 → 15.3 and shortens turns 11.8 → 10.4 — the
+  tic migrates.  v6.2 (cap `V了V` at 2 per draft + long-turn rules, prompt only)
+  gives dialogue 39.7%, turns 11.5, `没+action` 12.1, `V了V` 43.2 — prompt alone
+  cannot fix these; data/training must.
   Do not ban a token class without replacement phrasing and training data.
-- Still open: `V了V` 17.8 (human 2–6), turn mean 11.8 (human 16–18), ≤8-char
-  turns 47.2% (human 33–41), adjacent short turns 5.7 (human 1.7–3.2).
-  Next: add more long 20–40-char dialogue turns from human text, filter
-  high-`V了V` human excerpts, and rerun the 8-chapter serial.
+- Data alone (v2k: 50 hand-filtered human excerpts, `V了V` 1.6/10k, turn 18.5)
+  **did not change `V了V` or turn length** under the old v6 prompt (a18:
+  `V了V` 54.0, turn 11.5).
+- The prompt was the biggest lever (v2k-a18, prompt-only): v6.4–v6.6 added
+  positive dialogue/description examples, banned standalone reply words
+  (嗯/哦/好/行/是/对/不是/没有/不知道/随便/可以), required most turns ≥12 chars
+  with one 25–45-char turn per 4, and banned `V了V` via replacement phrasing
+  (look→stare/scan, think→weigh, stop→stop there, reply→said).
+  Result: turn 11.5→14.4–17.9, questions 30→32–34%, adjacent short turns
+  6.9→0.9–2.9, `V了V` 54→25–38, `没+action` 8.3→5–7.  Trade-off: dialogue
+  share 38–47% (target 25–33%), narration 47–52 chars (slightly long).
+- v2l (v2k data + v6.6 prompt + 4 epochs) vs v2j (old data) + v6.6 control:
+  v2l-a12-v66 gives turn 14.5, ≤8-char 32.2%, questions 33.1%, adjacent short
+  turns 3.0, sentence 37.9; v2l-a18-v66 gives `V了V` 32.2 and body 4.6;
+  v2j-a18-v66 control gives dialogue 34.1%, questions 32.3%, adjacent short
+  turns 2.2, `没+action` 3.4.  No single version dominates; the prompt remains
+  the main driver and further prompt/alpha tuning (e.g. v6.5 with v2l) is next.
+- v2l + v6.5 was tested too: v2l-a18-v65 turn 17.3, Q 31.8, VV 31.2, body 0
+  but dialogue 41.1%; v2l-a12-v65 turn 17.0, VV 36.1, dialogue 38.5%.
+- Pick: **v2l-a12 + v6.6** (best human-like dialogue distribution: turn 14.5,
+  ≤8-char 32.2%, questions 33.1%, adjacent short turns 3.0, sentence 37.9;
+  VV 34.2, `没+action` 7.5 still open).  Alternatives: v2l-a18+v6.6 (VV 32.2,
+  body 4.6), v2k-a18+v6.5 (turn 17.9, VV 26.8, but 40.9% dialogue),
+  v2j-a18+v6.6 (dialogue 34.1%, `没+action` 3.4).
+- Open: dialogue share 34–41% (human 27–29), `V了V` 26.8–36.8 (human 5.3–14.5),
+  turn 13.4–17.9 (human 16–18).  Next: merge v6.5's narration-first with v6.6's
+  short-turn ratio; add long-turn, zero-`V了V` human rows and more epochs.
