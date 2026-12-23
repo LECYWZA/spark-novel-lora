@@ -597,3 +597,15 @@ trained from scratch for 2 epochs (298 batches, lr 1.5e-4). The aim is to push d
 20 extra business chapters + 24 business windows is also prepared as the "more business data"
 fallback. If unlikelihood does not move short Q&A, the fallback is preference optimisation
 (SimPO/DPO) or accepting the merge9 (rhythm) vs v16 (description/psychology) trade-off.
+
+
+## 21. Negative-weight experiment fails; repair pass as practical fallback
+
+v22 (125 positives + 24 human high-short-Q&A windows at loss weight -0.15, from scratch, 2 epochs)
+came out worse: 15,221 chars, 105.8 short-Q&A pairs/10k (the worst of all runs), 20 duplicate
+paragraphs/224-char repeat, 75 short-answer runs, adj 17.4, psych 5.7. Negative CE did not suppress
+short Q&A; all SFT variants (warm start, from scratch, business windows on/off, continuation
+prompts, negative human rows) have now been tried. The remaining options are preference optimisation
+(SimPO/DPO) or a practical pipeline: merge9 (best blind score, 38.3 short Q&A) or v16 (better
+description/psychology) followed by a one-pass repair that expands short Q&A exchanges and adds
+action/psychology while preserving plot, plus the volume writer's short-Q&A retry.
