@@ -365,3 +365,34 @@ Still failing: 一/1k 25.0 (human 18.6–18.9), dialogue fragmentation (40.2 tur
 24 > 18 > 12; next: alpha 30/36, a second epoch, and targeted fixes for 一 density,
 dialogue fragmentation, sentence length, 没+action and repeated lines.  1221 mounts
 v3-a24 (health 200).
+
+
+## 12. v4 (long-turn dialogue data): short Q&A survives; SFT ceiling (2026-12-23 16:15)
+
+v4 data = 40 whole human chapters + 34 long-turn human dialogue windows (dialogue 30.4%,
+turn mean 20.0, ≤8-char 24.8%, adjacent short turns 1.0, VV 4.8, template 0.1; v2h short
+rows removed), outline-only prompts, 2 epochs/148 batches.
+
+| version | chars | 一/1k | turns/1k | dialogue% | mean turn | ≤8-char% | adj short | 没+action | VV | template | max 5g | max 8g | short Q&A runs (≥3 consecutive ≤10-char turns) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| stock | 13663 | 26.9 | 35.7 | 48.0 | 13.4 | 44.9 | 6.8 | 10.2 | 67.3 | 3.4 | 8 | 4 | 35 (longest 9) |
+| v3-a24 | 13012 | 25.0 | 40.2 | 48.8 | 12.1 | 49.1 | 9.3 | 9.2 | 23.1 | 1.2 | 6 | 4 | 43 (longest 11) |
+| v4-a18 | 12163 | 24.0 | 40.5 | 50.0 | 12.3 | 46.9 | 8.4 | 9.9 | 43.6 | 1.9 | 8 | 4 | 34 (longest 11) |
+| v4-a24 | 20257 | ~24 | 40.1 | 56.8 | 14.2 | 42.2 | 6.3 | 3.9 | 27.6 | 3.3 | 12 | 6 | 44 (longest 13) |
+| v4-a30 | 15442 | ~24 | 43.6 | 47.4 | 10.9 | 52.1 | 11.3 | 7.8 | 40.2 | 2.4 | 22 | 9 | 61 (longest 10) |
+
+- v4-a24 has the best dialogue stats so far (adj 6.3, mean turn 14.2, ≤8-char 42.2, sentence
+  38.7, 没+action 3.9, VV 27.6) but wrote 20.3k chars and repeated more (max 5-gram 12,
+  8-gram 6); v4-a18 is shorter and has the best endings (6 action/1 dialogue/1 summary),
+  but 34 short-Q&A runs; v4-a30 is worst (22/9 repeats, 61 runs).
+- **Short Q&A is not fixed** by more long-turn SFT data: examples remain ("你确定？/确定。/
+  那我要吃红烧肉，大份的。/行。/还要吃糖醋排骨。/行。").
+- Self-critique demo: with the audit report + draft, v4-a24 as editor copied the draft
+  verbatim; stock as editor converted all direct speech to indirect narration (0 turns).
+  This base model cannot self-edit on instruction; self-reflection needs a stronger editor
+  model or training (DPO/RFT/self-critique traces).
+- Conclusion: SFT changes the lexical layer (templates/VV/endings/一X) but not dialogue
+  rhythm (short Q&A / turn count).  Next: preference optimization (DPO/RFT), rejection
+  sampling (temp>0 multiple candidates → metric+human selection → SFT), or de-prompted
+  distillation of the v7.6/v7.8 prompted drafts; each still validated by the outline-only
+  10k temp-0 test.  v4-a24 is mounted (health 200).
